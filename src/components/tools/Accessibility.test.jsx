@@ -7,6 +7,7 @@ import EncoderTool from './EncoderTool'
 import FormatterTool from './FormatterTool'
 import MinifierTool from './MinifierTool'
 import PreviewerTool from './PreviewerTool'
+import ToastContainer from '../ToastContainer'
 import StripperTool from './StripperTool'
 
 const renderWithToasts = (component) => render(<ToastProvider>{component}</ToastProvider>)
@@ -79,11 +80,11 @@ describe('tool controls have accessible names', () => {
   })
 
   it('names the preview editor, preview frame and actions', () => {
-    render(<PreviewerTool />)
+    render(<ToastProvider><PreviewerTool /><ToastContainer /></ToastProvider>)
 
     expect(screen.getByRole('textbox', { name: 'HTML / CSS / JS Code' })).toBeInTheDocument()
     expect(screen.getByTitle('Preview')).toHaveAttribute('title', 'Preview')
     expect(screen.getByRole('button', { name: 'Clear Editor' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Reset Demo' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Load Demo' })).toBeInTheDocument()
   })
 })

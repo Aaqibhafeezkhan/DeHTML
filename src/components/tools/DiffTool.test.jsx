@@ -7,10 +7,10 @@ import { ToastProvider } from '../../context/ToastContext'
 describe('DiffTool', () => {
   const renderTool = () => render(<ToastProvider><DiffTool /><ToastContainer /></ToastProvider>)
 
-  it('warns when both fields are empty', () => {
+  it('shows an explicit no-differences result when both fields are empty', () => {
     renderTool()
     fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
-    expect(screen.getByText('Please enter text in both fields to compare.')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('No differences found.')
   })
 
   it('shows equal, removed and added lines', () => {

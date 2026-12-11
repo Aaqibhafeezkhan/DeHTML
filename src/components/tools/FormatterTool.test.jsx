@@ -8,7 +8,7 @@ import { ToastProvider } from '../../context/ToastContext'
 const renderTool = () => render(<ToastProvider><FormatterTool /><ToastContainer /></ToastProvider>)
 
 beforeEach(() => {
-  Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
+  vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
 })
 
 describe('FormatterTool', () => {
