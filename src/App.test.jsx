@@ -11,25 +11,34 @@ describe('App', () => {
     expect(screen.getByText('Legacy Version')).toBeInTheDocument()
   })
 
+  it('clears shared strip input and output when changing tools', () => {
+    render(<App />)
+    const input = screen.getByLabelText('Input HTML:')
+    fireEvent.change(input, { target: { value: '<p>temporary</p>' } })
+    fireEvent.click(screen.getByRole('tab', { name: 'Encode / Decode' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Strip Tags' }))
+    expect(screen.getByLabelText('Input HTML:')).toHaveValue('')
+  })
+
   it('switches through every tool tab', () => {
     render(<App />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Encode / Decode' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Encode / Decode' }))
     expect(screen.getByText('Encode HTML Entities')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Diff Viewer' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Diff Viewer' }))
     expect(screen.getByText('Compare Texts')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Formatter' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Formatter' }))
     expect(screen.getByText('Format HTML')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Minifier' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Minifier' }))
     expect(screen.getByText('Minify Code')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Previewer' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Previewer' }))
     expect(screen.getByTitle('Preview')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Strip Tags' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Strip Tags' }))
     expect(screen.getByText('Strip HTML Tags')).toBeInTheDocument()
   })
 })

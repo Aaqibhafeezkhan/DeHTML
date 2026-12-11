@@ -1,30 +1,31 @@
 import React from 'react';
+import { useToast } from '../context/ToastContext';
+import { formatStatsSummary, getTextStatistics } from '../utils/textTools';
 import styles from './StatsPanel.module.css';
 
 const StatsPanel = ({ text }) => {
+  const { addToast } = useToast();
   if (!text) return null;
+  const { characters, words, lines } = getTextStatistics(text);
 
-  const charCount = text.length;
-  const wordCount = text.trim() ? text.trim().split(/\s+/).length : 0;
-  const lineCount = text.trim() ? text.split(/\r\n|\r|\n/).length : 0;
+  const copySummary = async () => {
+    try {
+      await navigator.clipboard.writeText(formatStatsSummary(text));
+      addToast('HTML statistics copied.', 'success');
+    } catch {
+      addToast('Unable to copy statistics. Check clipboard access.', 'error');
+    }
+  };
 
   return (
-    <div className={styles.statsPanel}>
-      <div className={styles.statItem}>
-        <div className={styles.statValue}>{charCount}</div>
-        <div className={styles.statLabel}>Characters</div>
-      </div>
+    <section className={styles.statsPanel} aria-label="HTML statistics">
+      <div className={styles.statItem}><div className={styles.statValue}>{characters}</div><div className={styles.statLabel}>Characters</div></div>
       <div className={styles.divider}></div>
-      <div className={styles.statItem}>
-        <div className={styles.statValue}>{wordCount}</div>
-        <div className={styles.statLabel}>Words</div>
-      </div>
+      <div className={styles.statItem}><div className={styles.statValue}>{words}</div><div className={styles.statLabel}>Words</div></div>
       <div className={styles.divider}></div>
-      <div className={styles.statItem}>
-        <div className={styles.statValue}>{lineCount}</div>
-        <div className={styles.statLabel}>Lines</div>
-      </div>
-    </div>
+      <div className={styles.statItem}><div className={styles.statValue}>{lines}</div><div className={styles.statLabel}>Lines</div></div>
+      <button type="button" className={styles.copyButton} onClick={copySummary}>Copy statistics</button>
+    </section>
   );
 };
 

@@ -118,7 +118,7 @@ The Previewer updates an iframe as you edit the input. For example, you can past
 - **HTML parsing:** Strip Tags and Encode / Decode use the browser's DOM APIs. Their output follows browser parsing and text extraction behavior; they are not HTML validators.
 - **Formatting:** The Formatter uses lightweight tag-based indentation. It does not implement the full HTML parsing specification, so complex or malformed markup may not be formatted as expected.
 - **Diffing:** The Diff Viewer compares lines at matching positions. It is a simple line-by-line comparison, not a semantic or alignment-aware diff algorithm.
-- **Minification:** The HTML, CSS, and JavaScript modes use regular-expression-based text transformations. They are intentionally lightweight and are not substitutes for production-grade, syntax-aware minifiers. In particular, whitespace or comment removal can change content or behavior in some inputs; review the result before using it.
+- **Minification:** HTML mode removes comments and whitespace only between block elements; it retains inline spaces and text-node whitespace. CSS and JavaScript modes remain lightweight text transformations and are not production-grade syntax-aware minifiers. Review output before use.
 - **Preview security:** Previewed markup is not sanitized. Scripts in the input execute inside an iframe with the `allow-scripts` sandbox permission. The sandbox does not grant same-origin access, but this tool is not a security boundary for untrusted content or a general-purpose HTML sanitizer. Only preview content you trust.
 - **No validation guarantees:** A successful transformation does not mean the input is valid, accessible, secure, or production-ready.
 
@@ -196,3 +196,8 @@ The previous vanilla JavaScript implementation remains available in the `legacy/
 ## License
 
 DeHTML is released under the [MIT License](LICENSE).
+
+
+## Previewer sandbox boundary
+
+The Previewer uses an iframe with the `allow-scripts` sandbox permission so pasted scripts can run as part of the preview. It does not grant `allow-same-origin`, top-level navigation, or pop-up permissions. The editor preserves the full input and warns when it exceeds 500,000 characters; it does not silently truncate large examples. This sandbox is a browser isolation measure, not an HTML sanitizer or a guarantee that arbitrary untrusted embedded content is safe. Use only code and embedded resources you trust.

@@ -24,20 +24,20 @@ describe('shared components', () => {
   it('renders tab bar and handles changes', () => {
     const onChange = vi.fn()
     render(<TabBar tabs={[{ id: 'a', label: 'Alpha' }, { id: 'b', label: 'Beta' }]} active="a" onChange={onChange} />)
-    expect(screen.getByRole('button', { name: 'Alpha' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Beta' }))
+    expect(screen.getByRole('tab', { name: 'Alpha' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'Beta' }))
     expect(onChange).toHaveBeenCalledWith('b')
   })
 
   it('renders stats and zero counts for whitespace', () => {
-    const { rerender } = render(<StatsPanel text="Hello world\nfrom DeHTML" />)
-    expect(screen.getByText('24')).toBeInTheDocument()
-    expect(screen.getByText('3')).toBeInTheDocument()
-    expect(screen.getByText('1')).toBeInTheDocument()
-    rerender(<StatsPanel text="   " />)
+    const { rerender } = render(<ToastProvider><StatsPanel text={'Hello world\nfrom DeHTML'} /></ToastProvider>)
+    expect(screen.getByText('23')).toBeInTheDocument()
+    expect(screen.getByText('4')).toBeInTheDocument()
+    expect(screen.getByText('2')).toBeInTheDocument()
+    rerender(<ToastProvider><StatsPanel text="   " /></ToastProvider>)
     expect(screen.getByText('3')).toBeInTheDocument()
     expect(screen.getAllByText('0').length).toBe(2)
-    rerender(<StatsPanel text="" />)
+    rerender(<ToastProvider><StatsPanel text="" /></ToastProvider>)
     expect(screen.queryByText('Characters')).not.toBeInTheDocument()
   })
 
