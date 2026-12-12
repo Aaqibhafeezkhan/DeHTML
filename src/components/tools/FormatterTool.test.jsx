@@ -65,4 +65,32 @@ describe('FormatterTool', () => {
     expect(screen.getByPlaceholderText('Paste your unformatted HTML here...')).toHaveValue('')
     expect(screen.getByPlaceholderText('Formatted output will appear here...')).toHaveValue('')
   })
+
+  it('formats void, self-closing, and mixed-case tags without closing tags or extra indentation', () => {
+    renderTool()
+    const input = '<HEAD><META charset="utf-8"><LINK rel="stylesheet" href="a.css"></HEAD><BODY><DIV><IMG src="a.png" alt="a"><BR><hr /><INPUT type="text" /><svg><path d="M0 0" /></svg><P>End</P></DIV></BODY>'
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue(
+      [
+        '<HEAD>',
+        '  <META charset="utf-8">',
+        '  <LINK rel="stylesheet" href="a.css">',
+        '</HEAD>',
+        '<BODY>',
+        '  <DIV>',
+        '    <IMG src="a.png" alt="a">',
+        '    <BR>',
+        '    <hr />',
+        '    <INPUT type="text" />',
+        '    <svg>',
+        '      <path d="M0 0" />',
+        '    </svg>',
+        '    <P>End</P>',
+        '  </DIV>',
+        '</BODY>',
+      ].join('\n'),
+    )
+  })
 })
