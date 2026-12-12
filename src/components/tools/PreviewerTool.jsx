@@ -9,6 +9,7 @@ const DEMO = '<h1>Hello Previewer!</h1>\n<style>\n  h1 { color: #ec4899; }\n</st
 
 export default function PreviewerTool() {
   const [code, setCode] = useState('');
+  const [scriptsEnabled, setScriptsEnabled] = useState(false);
   const { addToast } = useToast();
   const handleDownload = () => {
     if (downloadTextFile(code, 'preview.html')) addToast('HTML downloaded.', 'success');
@@ -16,7 +17,7 @@ export default function PreviewerTool() {
   };
   return (
     <div className={styles.container}>
-      <p role="note">Preview runs inside a sandboxed frame. Scripts may execute inside that frame; this tool is not an HTML sanitizer.</p>
+      <p role="note">Preview runs inside a sandboxed frame for preview isolation from this app. Preview isolation is not HTML sanitization: the sandbox does not clean or remove scripts or other markup, and this tool is not an HTML sanitizer. Scripts are disabled by default; enabling them lets scripts run only inside that isolated frame.</p>
       <div className={styles.editorGrid}>
         <div className={styles.inputGroup}>
           <label className={styles.label} htmlFor="previewer-code">HTML / CSS / JS Code</label>
@@ -26,11 +27,27 @@ export default function PreviewerTool() {
         </div>
         <div className={styles.inputGroup}>
           <label className={styles.label}>Live Preview</label>
+          <label htmlFor="previewer-scripts-enabled">
+            <input
+              id="previewer-scripts-enabled"
+              type="checkbox"
+              checked={scriptsEnabled}
+              onChange={event => setScriptsEnabled(event.target.checked)}
+              aria-describedby="previewer-scripts-help"
+            />
+            Enable script execution
+          </label>
+          <p id="previewer-scripts-help">
+            {scriptsEnabled
+              ? 'Scripts are enabled and run only inside the isolated preview frame.'
+              : 'JavaScript in the preview will not run until you enable script execution.'}
+          </p>
           <iframe
+            key={scriptsEnabled ? 'scripts-enabled' : 'scripts-disabled'}
             style={{ flex: 1, width: '100%', height: '300px', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', background: 'white' }}
             srcDoc={code || EMPTY_PREVIEW}
             title="Preview"
-            sandbox="allow-scripts"
+            sandbox={scriptsEnabled ? 'allow-scripts' : ''}
             referrerPolicy="no-referrer"
           />
         </div>

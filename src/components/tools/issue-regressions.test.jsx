@@ -70,7 +70,8 @@ describe('accessible tool interactions', () => {
     fireEvent.change(editor,{target:{value:large}});
     expect(editor).toHaveValue(large);
     expect(screen.getByRole('alert')).toHaveTextContent(/full input is preserved/);
-    expect(screen.getByTitle('Preview')).toHaveAttribute('sandbox','allow-scripts');
+    expect(screen.getByTitle('Preview')).toHaveAttribute('sandbox','');
+    expect(screen.getByTitle('Preview').getAttribute('sandbox')).not.toContain('allow-same-origin');
     const embedded = '<script>document.body.dataset.ready = "yes"</script><iframe src="https://example.test/embed"></iframe>';
     fireEvent.change(editor,{target:{value:embedded}});
     expect(screen.getByTitle('Preview')).toHaveAttribute('srcdoc',embedded);
