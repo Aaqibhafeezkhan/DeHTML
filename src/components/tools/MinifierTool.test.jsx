@@ -24,6 +24,32 @@ describe('MinifierTool', () => {
     expect(screen.getByPlaceholderText('Minified output will appear here...')).toHaveValue('<div><span> hi </span></div>')
   })
 
+  it('preserves meaningful whitespace inside pre, code, and textarea elements', () => {
+    renderTool()
+    const input = '<div>  <pre>\n  <code><span>a</span>   <span>b</span></code>\n</pre>  <textarea>\n  hello\n</textarea>  <pre><span>unclosed</span>   <div>kept</div>  </div>'
+    fireEvent.change(screen.getByPlaceholderText('Paste your HTML here...'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Minify Code' }))
+    expect(screen.getByPlaceholderText('Minified output will appear here...')).toHaveValue(
+      '<div><pre>\n  <code><span>a</span>   <span>b</span></code>\n</pre><textarea>\n  hello\n</textarea><pre><span>unclosed</span>   <div>kept</div>  </div>',
+    )
+  })
+
+  it('preserves whitespace in a standalone code element', () => {
+    renderTool()
+    const input = '<code><span>a</span>   <span>b</span>   <div>c</div></code>'
+    fireEvent.change(screen.getByPlaceholderText('Paste your HTML here...'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Minify Code' }))
+    expect(screen.getByPlaceholderText('Minified output will appear here...')).toHaveValue(input)
+  })
+
+  it.each(['pre', 'code', 'textarea'])('preserves whitespace after a %s start tag with a trailing slash', (tag) => {
+    renderTool()
+    const input = `<${tag} /><span>a</span>   <div>b</div></${tag}>`
+    fireEvent.change(screen.getByPlaceholderText('Paste your HTML here...'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Minify Code' }))
+    expect(screen.getByPlaceholderText('Minified output will appear here...')).toHaveValue(input)
+  })
+
   it('minifies css and js', () => {
     renderTool()
     fireEvent.click(screen.getByRole('button', { name: 'CSS minification mode' }))
