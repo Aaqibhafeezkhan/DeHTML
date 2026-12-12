@@ -3,6 +3,32 @@ import { useToast } from '../../context/ToastContext';
 import { downloadTextFile } from '../../utils/downloadText';
 import styles from './ToolLayout.module.css';
 
+function getRawTextTag(token) {
+  return token.match(/^<(script|style)(?=[\t\n\f\r />])/i)?.[1].toLowerCase();
+}
+
+function getFormatTokens(html) {
+  const pattern = /<!--[\s\S]*?-->|<![^>]*>|<(?:script|style)(?=[\t\n\f\r />])(?:"[^"]*"|'[^']*'|[^"'<>])*>|<\/?[a-z][^>]*>|[^<]+|</gi;
+  const tokens = [];
+  let match;
+  while ((match = pattern.exec(html))) {
+    const token = match[0];
+    const tag = getRawTextTag(token);
+    if (!tag || /\/\s*>$/.test(token)) {
+      tokens.push(token);
+      continue;
+    }
+
+    // Do not tokenize or trim JavaScript and CSS as if they were HTML.
+    const closing = new RegExp(`</${tag}[\\t\\n\\f\\r ]*>`, 'gi');
+    closing.lastIndex = pattern.lastIndex;
+    const end = closing.exec(html) ? closing.lastIndex : html.length;
+    tokens.push(html.slice(match.index, end));
+    pattern.lastIndex = end;
+  }
+  return tokens;
+}
+
 const FormatterTool = () => {
   const { addToast } = useToast();
   const [input, setInput] = useState('');
@@ -11,11 +37,15 @@ const FormatterTool = () => {
 
   const formatHtml = html => {
     const voidElements = new Set(['area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr']);
-    const tokens = html.match(/<!--[\s\S]*?-->|<![^>]*>|<\/?[a-zA-Z][^>]*>|[^<]+|</g) || [];
+    const tokens = getFormatTokens(html);
     const lines = [];
     let depth = 0;
     for (let index = 0; index < tokens.length; index += 1) {
       const token = tokens[index];
+      if (getRawTextTag(token)) {
+        lines.push(' '.repeat(depth * indentWidth) + token);
+        continue;
+      }
       const closing = token.match(/^<\/([a-zA-Z][\w:-]*)/);
       const opening = token.match(/^<([a-zA-Z][\w:-]*)\b[^>]*>$/);
       const tagName = (closing?.[1] || opening?.[1] || '').toLowerCase();

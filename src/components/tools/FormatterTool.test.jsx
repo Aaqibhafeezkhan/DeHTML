@@ -66,6 +66,44 @@ describe('FormatterTool', () => {
     expect(screen.getByPlaceholderText('Formatted output will appear here...')).toHaveValue('')
   })
 
+  it('preserves script content and formats the surrounding HTML', () => {
+    renderTool()
+    const script = '<script data-note=">">\nif (a < b && c > d) {\n  const next = x => x + 1;\n  const label = "<em>";\n}\n</ScRiPt >'
+    fireEvent.change(screen.getByLabelText('Input HTML:'), {
+      target: { value: `<section><h2>Before</h2>${script}<p>After</p></section>` },
+    })
+    const format = screen.getByRole('button', { name: 'Format HTML' })
+    fireEvent.click(format)
+
+    const expected = `<section>\n  <h2>Before</h2>\n  ${script}\n  <p>After</p>\n</section>`
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue(expected)
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: expected } })
+    fireEvent.click(format)
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue(expected)
+  })
+
+  it('preserves CSS selectors, strings and comments inside a style element', () => {
+    renderTool()
+    const style = '<STYLE>\n/* keep < and > */\nmain > p::after { content: "<mark>"; }\n</style>'
+    fireEvent.change(screen.getByLabelText('Input HTML:'), {
+      target: { value: `<head>${style}<title>Next</title></head>` },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue(
+      `<head>\n  ${style}\n  <title>Next</title>\n</head>`,
+    )
+  })
+
+  it('preserves an unclosed raw-text region to the end of the input', () => {
+    renderTool()
+    const raw = '<script>\nconst label = "<em>";\n// </script-example> is not a closing tag  '
+    fireEvent.change(screen.getByLabelText('Input HTML:'), {
+      target: { value: `<div><p>Start</p>${raw}` },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:').value).toBe(`<div>\n  <p>Start</p>\n  ${raw}`)
+  })
+
   it('formats void, self-closing, and mixed-case tags without closing tags or extra indentation', () => {
     renderTool()
     const input = '<HEAD><META charset="utf-8"><LINK rel="stylesheet" href="a.css"></HEAD><BODY><DIV><IMG src="a.png" alt="a"><BR><hr /><INPUT type="text" /><svg><path d="M0 0" /></svg><P>End</P></DIV></BODY>'
