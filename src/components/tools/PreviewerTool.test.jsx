@@ -11,8 +11,37 @@ describe('PreviewerTool', () => {
     renderWithToast(<PreviewerTool />)
     expect(screen.getByRole('textbox')).toHaveValue('')
     expect(screen.getByRole('status')).toHaveTextContent(/No preview input yet/)
-    expect(screen.getByTitle('Preview')).toHaveAttribute('sandbox', 'allow-scripts')
+    const preview = screen.getByTitle('Preview')
+    expect(preview).toHaveAttribute('sandbox', '')
+    expect(preview.getAttribute('sandbox')).not.toContain('allow-scripts')
+    expect(preview.getAttribute('sandbox')).not.toContain('allow-same-origin')
+    expect(screen.getByRole('checkbox', { name: /Enable script execution/ })).not.toBeChecked()
     expect(screen.getByText(/not an HTML sanitizer/)).toBeInTheDocument()
+    expect(screen.getByText(/Preview isolation is not HTML sanitization/)).toBeInTheDocument()
+  })
+
+  it('enables scripts only on explicit action without losing editor content', () => {
+    renderWithToast(<PreviewerTool />)
+    const editor = screen.getByRole('textbox')
+    const code = '<h1 id="t">Hi</h1><script>document.getElementById("t").textContent = "ran"</script>'
+    fireEvent.change(editor, { target: { value: code } })
+    expect(screen.getByTitle('Preview')).toHaveAttribute('sandbox', '')
+    expect(screen.getByTitle('Preview')).toHaveAttribute('srcdoc', code)
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /Enable script execution/ }))
+    expect(screen.getByRole('checkbox', { name: /Enable script execution/ })).toBeChecked()
+    const enabledPreview = screen.getByTitle('Preview')
+    expect(enabledPreview).toHaveAttribute('sandbox', 'allow-scripts')
+    expect(enabledPreview.getAttribute('sandbox')).not.toContain('allow-same-origin')
+    expect(enabledPreview).toHaveAttribute('srcdoc', code)
+    expect(editor).toHaveValue(code)
+    expect(screen.getByText(/not an HTML sanitizer/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /Enable script execution/ }))
+    expect(screen.getByRole('checkbox', { name: /Enable script execution/ })).not.toBeChecked()
+    expect(screen.getByTitle('Preview')).toHaveAttribute('sandbox', '')
+    expect(screen.getByTitle('Preview')).toHaveAttribute('srcdoc', code)
+    expect(editor).toHaveValue(code)
   })
 
   it('updates, clears and restores the demo', () => {
