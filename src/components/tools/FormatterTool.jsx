@@ -23,6 +23,32 @@ const FormatterTool = () => {
       if (opening) {
         const selfClosing = /\/\s*>$/.test(token);
         const isVoid = voidElements.has(tagName) || selfClosing;
+        // Script and style contents are raw text: a '<' or a tag-like string
+        // in them is not markup, so everything up to the matching closing
+        // tag (or the end of the input) is kept as one text chunk.
+        if ((tagName === 'script' || tagName === 'style') && !selfClosing) {
+          let raw = '';
+          let closeToken = null;
+          let j = index + 1;
+          for (; j < tokens.length; j += 1) {
+            const closeName = tokens[j].match(/^<\/([a-zA-Z][\w:-]*)/)?.[1]?.toLowerCase();
+            if (closeName === tagName) { closeToken = tokens[j]; break; }
+            raw += tokens[j];
+          }
+          const at = ' '.repeat(depth * indentWidth);
+          if (closeToken && !raw.includes('\n')) {
+            lines.push(at + token + raw + closeToken);
+          } else {
+            lines.push(at + token);
+            for (const line of raw.split('\n')) {
+              const trimmed = line.trim();
+              if (trimmed) lines.push(' '.repeat((depth + 1) * indentWidth) + trimmed);
+            }
+            if (closeToken) lines.push(at + closeToken);
+          }
+          index = closeToken ? j : tokens.length;
+          continue;
+        }
         const nextText = tokens[index + 1];
         const nextClosing = tokens[index + 2];
         const closesInline = !isVoid && nextText && !nextText.trim().startsWith('<') && nextClosing && nextClosing.toLowerCase().startsWith('</' + tagName);

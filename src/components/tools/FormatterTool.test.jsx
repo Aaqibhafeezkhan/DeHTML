@@ -55,6 +55,55 @@ describe('FormatterTool', () => {
     expect(output).toHaveValue('<main>\n  <section>\n    <p>Text</p>\n  </section>\n  <hr>\n</main>')
   })
 
+  it('treats script content as raw text, not markup', () => {
+    renderTool()
+    const input = '<div><script>const ok = a < b && c > d; const s = "<span>x</span>"; const f = () => 1;</script></div>'
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue([
+      '<div>',
+      '  <script>const ok = a < b && c > d; const s = "<span>x</span>"; const f = () => 1;</script>',
+      '</div>',
+    ].join('\n'))
+  })
+
+  it('treats style content as raw text and matches mixed-case closing tags', () => {
+    renderTool()
+    const input = '<STYLE>ul > li > a { color: red; }</StYlE><SCRIPT>if (a < b) go();</SCRIPT><p>x</p>'
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue([
+      '<STYLE>ul > li > a { color: red; }</StYlE>',
+      '<SCRIPT>if (a < b) go();</SCRIPT>',
+      '<p>x</p>',
+    ].join('\n'))
+  })
+
+  it('keeps multi-line script content line by line', () => {
+    renderTool()
+    const input = '<div><script>\nconst a = 1;\nif (a < 2) { go(); }\n</script></div>'
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue([
+      '<div>',
+      '  <script>',
+      '    const a = 1;',
+      '    if (a < 2) { go(); }',
+      '  </script>',
+      '</div>',
+    ].join('\n'))
+  })
+
+  it('treats the rest of the input as raw text when a script is never closed', () => {
+    renderTool()
+    const input = '<div><script>const a = 1 < 2;</div>'
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    const output = screen.getByLabelText('Formatted HTML:').value
+    expect(output).toContain('const a = 1 < 2;')
+    expect(output).toContain('<script>')
+  })
+
   it('copies output and resets state', async () => {
     renderTool()
     fireEvent.change(screen.getByPlaceholderText('Paste your unformatted HTML here...'), { target: { value: '<p>Hello</p>' } })
