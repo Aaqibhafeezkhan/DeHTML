@@ -60,7 +60,7 @@ export function minifyHtmlSafely(input) {
 
   return tokens.filter((token, index) => {
     const isClosingTag = /^<\s*\//.test(token);
-    const isOpeningTag = /^<\s*[a-z]/i.test(token) && !/\/\s*>$/.test(token);
+    const isOpeningTag = /^<\s*[a-z]/i.test(token);
     const name = token.startsWith('<') ? tagName(token) : '';
 
     if (isClosingTag && WHITESPACE_SENSITIVE_ELEMENTS.has(name)) {
@@ -72,6 +72,7 @@ export function minifyHtmlSafely(input) {
     const insideSensitive = preserveStack.length > 0;
 
     if (isOpeningTag && WHITESPACE_SENSITIVE_ELEMENTS.has(name)) {
+      // These HTML elements stay open even if the start tag ends with a slash.
       preserveStack.push(name);
       return true;
     }
