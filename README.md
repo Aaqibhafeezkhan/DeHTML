@@ -31,6 +31,8 @@ Output:
 Hello world!
 ```
 
+The Strip Tags tool preserves indentation and blank lines inside `<pre>`, `<code>`, and `<textarea>` while removing nested markup.
+
 ### Encode and decode entities
 
 Encode:
