@@ -27,6 +27,21 @@ describe('StripperTool', () => {
     expect(screen.getByTestId('output-value')).toHaveTextContent('Hello World')
   })
 
+  it.each([
+    ['pre', '<pre>  alpha\n\n    <span>beta  gamma</span>  </pre>', '  alpha\n\n    beta  gamma  '],
+    ['code', '<p>Use <code>  one\n\n    two  </code> next.</p>', 'Use   one\n\n    two   next.'],
+    ['textarea', '<textarea>  first &amp; last\n\n    second  </textarea>', '  first & last\n\n    second  '],
+    ['nested inline and surrounding blocks', '<p>Before</p><pre><code>  one<br><span>  two</span></code></pre><p>After</p>', 'Before\n  one\n  two\nAfter'],
+    ['whitespace-only protected content', '<pre>  \n\n  </pre>', '  \n\n  '],
+    ['ordinary block spacing', '<p>  One </p>\n  <div>Two<br>  Three</div>', 'One\nTwo\nThree'],
+    ['empty protected content', '<p>One</p><pre></pre><p>Two</p>', 'One\nTwo'],
+  ])('extracts exact plain text for %s', (_, markup, expected) => {
+    render(<TestWrapper initialInput={markup} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }))
+    act(() => vi.advanceTimersByTime(300))
+    expect(screen.getByLabelText('Plain Text Output:')).toHaveValue(expected)
+  })
+
   it('rejects empty input', () => {
     render(<TestWrapper initialInput="   " />)
     fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }))

@@ -31,6 +31,8 @@ Output:
 Hello world!
 ```
 
+The Strip Tags tool preserves indentation and blank lines inside `<pre>`, `<code>`, and `<textarea>` while removing nested markup.
+
 ### Encode and decode entities
 
 Encode:
@@ -49,7 +51,7 @@ Output: Hello
 
 ### Compare text
 
-The Diff Viewer compares corresponding lines in the original and modified inputs. It prefixes unchanged lines with two spaces, removed lines with `-`, and added lines with `+`.
+The Diff Viewer aligns matching lines in the original and modified inputs. It prefixes unchanged lines with two spaces, removed lines with `-`, and added lines with `+`. A bracketed final newline marker appears in the result and the download when an ending line break is added or removed.
 
 Original:
 
@@ -83,7 +85,7 @@ Input:
 <div><p>Hello</p><img src="example.png"></div>
 ```
 
-The Formatter uses two spaces per level by default. Select **4 spaces** before formatting to use a wider indent. Its output is a readability aid, not a standards-compliant HTML parser or formatter.
+The Formatter uses two spaces per level by default. Select **4 spaces** before formatting to use a wider indent. The content inside script and style elements is left unchanged. Its output is a readability aid, not a standards-compliant HTML parser or formatter.
 
 ### Minify code
 
@@ -97,6 +99,8 @@ The Minifier offers separate HTML, CSS, and JavaScript modes. For example, HTML 
 ```html
 <div><span>Hello</span></div>
 ```
+
+In CSS mode, the minifier compacts formatting outside quoted values and leaves their contents unchanged, including spaces and escapes in `content` or quoted `url(...)` values.
 
 ### Preview HTML, CSS, and JavaScript
 
@@ -117,7 +121,7 @@ The Previewer updates an iframe as you edit the input. For example, you can past
 - **Input:** The tools work with text pasted into their editors. The current application does not provide file upload or import workflows.
 - **HTML parsing:** Strip Tags and Encode / Decode use the browser's DOM APIs. Their output follows browser parsing and text extraction behavior; they are not HTML validators.
 - **Formatting:** The Formatter uses lightweight tag-based indentation. It does not implement the full HTML parsing specification, so complex or malformed markup may not be formatted as expected.
-- **Diffing:** The Diff Viewer compares lines at matching positions. It is a simple line-by-line comparison, not a semantic or alignment-aware diff algorithm.
+- **Diffing:** The Diff Viewer aligns matching lines around edits. For very large changed sections it uses a faster look-ahead that can show extra changes. It does not interpret syntax or mark moves separately.
 - **Minification:** HTML mode removes comments and whitespace only between block elements; it retains inline spaces and text-node whitespace. CSS and JavaScript modes remain lightweight text transformations and are not production-grade syntax-aware minifiers. Review output before use.
 - **Preview security:** Previewed markup is not sanitized. Scripts in the input execute inside an iframe with the `allow-scripts` sandbox permission. The sandbox does not grant same-origin access, but this tool is not a security boundary for untrusted content or a general-purpose HTML sanitizer. Only preview content you trust.
 - **No validation guarantees:** A successful transformation does not mean the input is valid, accessible, secure, or production-ready.

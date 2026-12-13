@@ -4,6 +4,12 @@ import { computeTextDiff } from '../../utils/textTools';
 import { downloadTextFile } from '../../utils/downloadText';
 import styles from './ToolLayout.module.css';
 
+function formatDiffLine(line) {
+  if (line.type === 'eof') return `[${line.text}]`;
+  const prefix = line.type === 'added' ? '+ ' : line.type === 'removed' ? '- ' : '  ';
+  return prefix + line.text;
+}
+
 const DiffTool = () => {
   const { addToast } = useToast();
   const [text1, setText1] = useState('');
@@ -18,7 +24,7 @@ const DiffTool = () => {
   };
 
   const handleDownload = () => {
-    const content = (diffResult || []).map(line => `${line.type === 'added' ? '+ ' : line.type === 'removed' ? '- ' : '  '}${line.text}`).join('\n');
+    const content = (diffResult || []).map(formatDiffLine).join('\n');
     if (downloadTextFile(content, 'comparison.diff.txt')) addToast('Comparison downloaded.', 'success');
     else addToast('There is no comparison output to download.', 'warning');
   };
@@ -28,15 +34,15 @@ const DiffTool = () => {
       <div className={styles.editorGrid}>
         <div className={styles.inputGroup}>
           <label className={styles.label} htmlFor="diff-original">Original Text:</label>
-          <textarea id="diff-original" value={text1} onChange={e => setText1(e.target.value)} placeholder="Paste original text here..." className={styles.textarea} />
+          <textarea id="diff-original" value={text1} onChange={e => { setText1(e.target.value); setDiffResult(null); }} placeholder="Paste original text here..." className={styles.textarea} />
         </div>
         <div className={styles.inputGroup}>
           <label className={styles.label} htmlFor="diff-modified">Modified Text:</label>
-          <textarea id="diff-modified" value={text2} onChange={e => setText2(e.target.value)} placeholder="Paste modified text here..." className={styles.textarea} />
+          <textarea id="diff-modified" value={text2} onChange={e => { setText2(e.target.value); setDiffResult(null); }} placeholder="Paste modified text here..." className={styles.textarea} />
         </div>
       </div>
       <label className={styles.label}>
-        <input type="checkbox" checked={ignoreWhitespace} onChange={e => setIgnoreWhitespace(e.target.checked)} />
+        <input type="checkbox" checked={ignoreWhitespace} onChange={e => { setIgnoreWhitespace(e.target.checked); setDiffResult(null); }} />
         Ignore whitespace differences
       </label>
       <div className={styles.actions}>
@@ -49,7 +55,7 @@ const DiffTool = () => {
           <h3 id="diff-output-heading" className={styles.label} style={{ marginBottom: '1rem' }}>Difference Output:</h3>
           {diffResult.length === 0 ? <p role="status">No differences found.</p> : diffResult.map((line, idx) => (
             <div key={idx} className={`${styles.diffLine} ${line.type === 'added' ? styles.diffAdded : line.type === 'removed' ? styles.diffRemoved : styles.diffEqual}`}>
-              {line.type === 'added' ? '+ ' : line.type === 'removed' ? '- ' : '  '}{line.text}
+              {formatDiffLine(line)}
             </div>
           ))}
         </div>
