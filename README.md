@@ -100,6 +100,8 @@ The Minifier offers separate HTML, CSS, and JavaScript modes. For example, HTML 
 <div><span>Hello</span></div>
 ```
 
+In CSS mode, the minifier compacts formatting outside quoted values and leaves their contents unchanged, including spaces and escapes in `content` or quoted `url(...)` values.
+
 ### Preview HTML, CSS, and JavaScript
 
 The Previewer updates an iframe as you edit the input. For example, you can paste markup with a style block and a script:
