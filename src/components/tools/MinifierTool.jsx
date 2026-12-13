@@ -127,7 +127,7 @@ export default function MinifierTool() {
     let result = input;
     if (type === 'html') result = minifyHtmlSafely(input);
     else if (type === 'css') result = minifyCss(input);
-    else if (type === 'js') result = input.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*/g, '').replace(/\s+/g, ' ').replace(/\s*([=+\-*/<>{}()[\],;:&|!])\s*/g, '$1').trim();
+    else if (type === 'js') result = minifyJavaScript(input);
     setOutput(result);
     const originalSize = new Blob([input]).size;
     const newSize = new Blob([result]).size;
