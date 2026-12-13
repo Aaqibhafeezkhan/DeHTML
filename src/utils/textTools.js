@@ -22,26 +22,74 @@ function normalizeLine(line, ignoreWhitespace) {
   return ignoreWhitespace ? line.replace(/[ \t]+/g, ' ').trim() : line;
 }
 
+const MAX_DIFF_CELLS = 1_000_000;
+
 export function computeTextDiff(original, modified, ignoreWhitespace = false) {
   const before = getLines(original);
   const after = getLines(modified);
+  const beforeKeys = before.map(line => normalizeLine(line, ignoreWhitespace));
+  const afterKeys = after.map(line => normalizeLine(line, ignoreWhitespace));
   const result = [];
-  const equal = (left, right) => normalizeLine(left, ignoreWhitespace) === normalizeLine(right, ignoreWhitespace);
   let i = 0;
   let j = 0;
-  while (i < before.length || j < after.length) {
-    if (i < before.length && j < after.length && equal(before[i], after[j])) {
-      result.push({ type: 'equal', text: before[i] });
-      i += 1;
-      j += 1;
-    } else if (j < after.length && (i >= before.length || (j + 1 < after.length && equal(before[i], after[j + 1])))) {
-      result.push({ type: 'added', text: after[j++] });
-    } else if (i < before.length && (j >= after.length || (i + 1 < before.length && equal(before[i + 1], after[j])))) {
-      result.push({ type: 'removed', text: before[i++] });
-    } else {
-      if (i < before.length) result.push({ type: 'removed', text: before[i++] });
-      if (j < after.length) result.push({ type: 'added', text: after[j++] });
+  let beforeEnd = before.length;
+  let afterEnd = after.length;
+
+  while (i < beforeEnd && j < afterEnd && beforeKeys[i] === afterKeys[j]) {
+    result.push({ type: 'equal', text: before[i++] });
+    j += 1;
+  }
+  while (beforeEnd > i && afterEnd > j && beforeKeys[beforeEnd - 1] === afterKeys[afterEnd - 1]) {
+    beforeEnd -= 1;
+    afterEnd -= 1;
+  }
+
+  // Align the changed middle using the longest common subsequence. Keep the
+  // previous linear look-ahead for large regions instead of allocating a grid.
+  const rows = beforeEnd - i;
+  const columns = afterEnd - j;
+  const stride = columns + 1;
+  const cells = (rows + 1) * stride;
+  const lengths = rows && columns && cells <= MAX_DIFF_CELLS ? new Uint32Array(cells) : null;
+  const beforeStart = i;
+  const afterStart = j;
+  if (lengths) {
+    for (let r = rows - 1; r >= 0; r -= 1) {
+      for (let c = columns - 1; c >= 0; c -= 1) {
+        const at = r * stride + c;
+        lengths[at] = beforeKeys[beforeStart + r] === afterKeys[afterStart + c]
+          ? 1 + lengths[at + stride + 1]
+          : Math.max(lengths[at + stride], lengths[at + 1]);
+      }
     }
+  }
+
+  while (i < beforeEnd || j < afterEnd) {
+    if (i === beforeEnd) {
+      result.push({ type: 'added', text: after[j++] });
+    } else if (j === afterEnd) {
+      result.push({ type: 'removed', text: before[i++] });
+    } else if (beforeKeys[i] === afterKeys[j]) {
+      result.push({ type: 'equal', text: before[i++] });
+      j += 1;
+    } else if (lengths) {
+      const at = (i - beforeStart) * stride + j - afterStart;
+      if (lengths[at + 1] > lengths[at + stride]) {
+        result.push({ type: 'added', text: after[j++] });
+      } else {
+        result.push({ type: 'removed', text: before[i++] });
+      }
+    } else if (j + 1 < afterEnd && beforeKeys[i] === afterKeys[j + 1]) {
+      result.push({ type: 'added', text: after[j++] });
+    } else {
+      result.push({ type: 'removed', text: before[i++] });
+      if (i === beforeEnd || beforeKeys[i] !== afterKeys[j]) {
+        result.push({ type: 'added', text: after[j++] });
+      }
+    }
+  }
+  for (let suffix = beforeEnd; suffix < before.length; suffix += 1) {
+    result.push({ type: 'equal', text: before[suffix] });
   }
   return result;
 }

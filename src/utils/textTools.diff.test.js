@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { computeTextDiff } from './textTools';
+
+const equal = text => ({ type: 'equal', text });
+const added = text => ({ type: 'added', text });
+const removed = text => ({ type: 'removed', text });
+
+describe('line diff alignment', () => {
+  it('keeps repeated blocks aligned after multiple adjacent insertions', () => {
+    expect(computeTextDiff(
+      'start\nrepeat\nkeep\nrepeat\nend',
+      'start\nnew a\nnew b\nrepeat\nkeep\nrepeat\nend'
+    )).toEqual([
+      equal('start'), added('new a'), added('new b'),
+      equal('repeat'), equal('keep'), equal('repeat'), equal('end')
+    ]);
+  });
+
+  it('represents a moved block without removing the lines it passes', () => {
+    expect(computeTextDiff(
+      'start\nred\norange\nblue\ngreen\nyellow\nend',
+      'start\nblue\ngreen\nyellow\nred\norange\nend'
+    )).toEqual([
+      equal('start'), removed('red'), removed('orange'),
+      equal('blue'), equal('green'), equal('yellow'),
+      added('red'), added('orange'), equal('end')
+    ]);
+  });
+
+  it('keeps interior equal lines when both sides have edits around duplicates', () => {
+    expect(computeTextDiff(
+      'start\nold a\nkeep\nrepeat\nrepeat\nold b\nend',
+      'start\nnew a\nnew b\nkeep\nrepeat\nrepeat\nnew c\nend'
+    )).toEqual([
+      equal('start'), removed('old a'), added('new a'), added('new b'),
+      equal('keep'), equal('repeat'), equal('repeat'),
+      removed('old b'), added('new c'), equal('end')
+    ]);
+  });
+
+  it('uses the bounded large-input fallback without dropping lines or original spacing', () => {
+    const common = Array.from({ length: 1200 }, (_, i) => `  line ${i}`);
+    const before = ['old start', ...common, 'old end'];
+    const after = ['new start', ...common.map(line => line.trim()), 'new end'];
+    const result = computeTextDiff(before.join('\n'), after.join('\n'), true);
+
+    expect(result).toHaveLength(common.length + 4);
+    expect(result.filter(line => line.type === 'equal').map(line => line.text)).toEqual(common);
+    expect(result.filter(line => line.type === 'removed').map(line => line.text)).toEqual(['old start', 'old end']);
+    expect(result.filter(line => line.type === 'added').map(line => line.text)).toEqual(['new start', 'new end']);
+  });
+});
