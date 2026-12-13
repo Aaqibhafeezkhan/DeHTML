@@ -49,7 +49,7 @@ Output: Hello
 
 ### Compare text
 
-The Diff Viewer aligns matching lines in the original and modified inputs. It prefixes unchanged lines with two spaces, removed lines with `-`, and added lines with `+`.
+The Diff Viewer aligns matching lines in the original and modified inputs. It prefixes unchanged lines with two spaces, removed lines with `-`, and added lines with `+`. A bracketed final newline marker appears in the result and the download when an ending line break is added or removed.
 
 Original:
 

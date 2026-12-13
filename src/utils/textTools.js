@@ -11,10 +11,14 @@ export function formatStatsSummary(text = '') {
   return `Characters: ${stats.characters}\nWords: ${stats.words}\nLines: ${stats.lines}`;
 }
 
+function hasFinalNewline(value) {
+  return /[\r\n]$/.test(value);
+}
+
 function getLines(value) {
   if (value === '') return [];
   const lines = value.split(/\r\n|\r|\n/);
-  if (/\r\n$|\r$|\n$/.test(value)) lines.pop();
+  if (hasFinalNewline(value)) lines.pop();
   return lines;
 }
 
@@ -90,6 +94,11 @@ export function computeTextDiff(original, modified, ignoreWhitespace = false) {
   }
   for (let suffix = beforeEnd; suffix < before.length; suffix += 1) {
     result.push({ type: 'equal', text: before[suffix] });
+  }
+  const beforeEndsWithNewline = hasFinalNewline(original);
+  const afterEndsWithNewline = hasFinalNewline(modified);
+  if (beforeEndsWithNewline !== afterEndsWithNewline) {
+    result.push({ type: 'eof', text: afterEndsWithNewline ? 'Final newline added' : 'Final newline removed' });
   }
   return result;
 }

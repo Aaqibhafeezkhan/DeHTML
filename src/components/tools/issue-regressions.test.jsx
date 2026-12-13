@@ -19,7 +19,7 @@ describe('issue regression helpers', () => {
     expect(computeTextDiff('removed', '')).toEqual([{ type: 'removed', text: 'removed' }]);
     expect(computeTextDiff('before', 'after')).toEqual([{ type: 'removed', text: 'before' }, { type: 'added', text: 'after' }]);
     expect(computeTextDiff('a\nb', 'a\nnew\nb')).toEqual([{ type: 'equal', text: 'a' }, { type: 'added', text: 'new' }, { type: 'equal', text: 'b' }]);
-    expect(computeTextDiff('a\n', 'a')).toEqual([{ type: 'equal', text: 'a' }]);
+    expect(computeTextDiff('a\n', 'a')).toEqual([{ type: 'equal', text: 'a' }, { type: 'eof', text: 'Final newline removed' }]);
   });
 
   it('ignores indentation-only differences without altering source strings', () => {
