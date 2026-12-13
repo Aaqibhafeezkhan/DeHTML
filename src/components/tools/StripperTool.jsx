@@ -10,14 +10,39 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
     const temp = document.createElement('div');
     temp.innerHTML = html;
     const blockElements = new Set(['ADDRESS','ARTICLE','ASIDE','BLOCKQUOTE','DIV','DL','DT','DD','FIGURE','FOOTER','H1','H2','H3','H4','H5','H6','HEADER','LI','MAIN','OL','P','PRE','SECTION','TABLE','TR','UL']);
-    const extract = node => {
-      if (node.nodeType === Node.TEXT_NODE) return node.nodeValue || '';
-      if (node.nodeType !== Node.ELEMENT_NODE && node.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return '';
-      if (node.nodeName === 'BR') return '\n';
-      const content = Array.from(node.childNodes, extract).join('');
-      return blockElements.has(node.nodeName) ? `\n${content}\n` : content;
+    const whitespaceSensitive = new Set(['PRE', 'CODE', 'TEXTAREA']);
+    const runs = [];
+    const append = (text, preserve) => {
+      if (!text) return;
+      const last = runs.at(-1);
+      if (last?.preserve === preserve) last.text += text;
+      else runs.push({ text, preserve });
     };
-    return extract(temp).replace(/[ \t]*\n[ \t]*/g, '\n').replace(/\n{2,}/g, '\n').trim();
+    const extract = (node, inWhitespaceSensitive = false) => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        append(node.nodeValue, inWhitespaceSensitive);
+        return;
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE && node.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return;
+      if (node.nodeName === 'BR') {
+        append('\n', inWhitespaceSensitive);
+        return;
+      }
+      const block = !inWhitespaceSensitive && blockElements.has(node.nodeName);
+      const preserve = inWhitespaceSensitive || whitespaceSensitive.has(node.nodeName);
+      if (block) append('\n', false);
+      node.childNodes.forEach(child => extract(child, preserve));
+      if (block) append('\n', false);
+    };
+    extract(temp);
+    // Normalize only ordinary text; global trimming would erase actual content at the edges.
+    return runs.map(({ text, preserve }, index) => {
+      if (preserve) return text;
+      let normalized = text.replace(/[ \t]*\n[ \t]*/g, '\n').replace(/\n{2,}/g, '\n');
+      if (index === 0) normalized = normalized.trimStart();
+      if (index === runs.length - 1) normalized = normalized.trimEnd();
+      return normalized;
+    }).join('');
   };
   const handleStrip = () => {
     if (!input.trim()) { addToast('Please enter some HTML text to strip.', 'error'); return; }
