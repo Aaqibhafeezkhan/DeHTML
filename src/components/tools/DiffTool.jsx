@@ -34,15 +34,15 @@ const DiffTool = () => {
       <div className={styles.editorGrid}>
         <div className={styles.inputGroup}>
           <label className={styles.label} htmlFor="diff-original">Original Text:</label>
-          <textarea id="diff-original" value={text1} onChange={e => setText1(e.target.value)} placeholder="Paste original text here..." className={styles.textarea} />
+          <textarea id="diff-original" value={text1} onChange={e => { setText1(e.target.value); setDiffResult(null); }} placeholder="Paste original text here..." className={styles.textarea} />
         </div>
         <div className={styles.inputGroup}>
           <label className={styles.label} htmlFor="diff-modified">Modified Text:</label>
-          <textarea id="diff-modified" value={text2} onChange={e => setText2(e.target.value)} placeholder="Paste modified text here..." className={styles.textarea} />
+          <textarea id="diff-modified" value={text2} onChange={e => { setText2(e.target.value); setDiffResult(null); }} placeholder="Paste modified text here..." className={styles.textarea} />
         </div>
       </div>
       <label className={styles.label}>
-        <input type="checkbox" checked={ignoreWhitespace} onChange={e => setIgnoreWhitespace(e.target.checked)} />
+        <input type="checkbox" checked={ignoreWhitespace} onChange={e => { setIgnoreWhitespace(e.target.checked); setDiffResult(null); }} />
         Ignore whitespace differences
       </label>
       <div className={styles.actions}>

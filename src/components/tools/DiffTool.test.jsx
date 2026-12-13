@@ -39,6 +39,25 @@ describe('DiffTool', () => {
     expect(downloadTextFile).toHaveBeenCalledWith('  hello\n[Final newline added]', 'comparison.diff.txt')
   })
 
+  it('invalidates the displayed result when an input or the whitespace option changes', () => {
+    const changes = [
+      () => fireEvent.change(screen.getByLabelText('Original Text:'), { target: { value: 'changed' } }),
+      () => fireEvent.change(screen.getByLabelText('Modified Text:'), { target: { value: 'changed' } }),
+      () => fireEvent.click(screen.getByRole('checkbox', { name: 'Ignore whitespace differences' })),
+    ]
+    changes.forEach(change => {
+      const { unmount } = renderTool()
+      fireEvent.change(screen.getByLabelText('Original Text:'), { target: { value: 'a' } })
+      fireEvent.change(screen.getByLabelText('Modified Text:'), { target: { value: 'b' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
+      expect(screen.getByText('Difference Output:')).toBeInTheDocument()
+      change()
+      expect(screen.queryByText('Difference Output:')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Download Diff' })).toBeDisabled()
+      unmount()
+    })
+  })
+
   it('clears the comparison', () => {
     renderTool()
     fireEvent.change(screen.getByPlaceholderText('Paste original text here...'), { target: { value: 'a' } })
