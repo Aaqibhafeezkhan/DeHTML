@@ -50,3 +50,27 @@ describe('line diff alignment', () => {
     expect(result.filter(line => line.type === 'added').map(line => line.text)).toEqual(['new start', 'new end']);
   });
 });
+
+describe('final newline changes', () => {
+  it.each([
+    ['hello', 'hello\n', 'Final newline added'],
+    ['hello\r\n', 'hello', 'Final newline removed'],
+  ])('reports the final newline separately for %j and %j', (before, after, text) => {
+    expect(computeTextDiff(before, after)).toEqual([equal('hello'), { type: 'eof', text }]);
+  });
+
+  it('distinguishes empty input from one blank line', () => {
+    expect(computeTextDiff('', '')).toEqual([]);
+    expect(computeTextDiff('', '\n')).toEqual([added(''), { type: 'eof', text: 'Final newline added' }]);
+  });
+
+  it('keeps real trailing blank lines in the diff', () => {
+    expect(computeTextDiff('hello\n', 'hello\n\n')).toEqual([equal('hello'), added('')]);
+  });
+
+  it('continues to ignore horizontal whitespace when requested', () => {
+    expect(computeTextDiff('hello  ', 'hello\n', true)).toEqual([
+      equal('hello  '), { type: 'eof', text: 'Final newline added' },
+    ]);
+  });
+});

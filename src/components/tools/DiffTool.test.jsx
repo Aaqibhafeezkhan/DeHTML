@@ -1,8 +1,12 @@
 import { render, screen, fireEvent } from '@testing-library/react'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import DiffTool from './DiffTool'
 import ToastContainer from '../ToastContainer'
 import { ToastProvider } from '../../context/ToastContext'
+
+import { downloadTextFile } from '../../utils/downloadText'
+
+vi.mock('../../utils/downloadText', () => ({ downloadTextFile: vi.fn(() => true) }))
 
 describe('DiffTool', () => {
   const renderTool = () => render(<ToastProvider><DiffTool /><ToastContainer /></ToastProvider>)
@@ -23,6 +27,16 @@ describe('DiffTool', () => {
     expect(screen.getByText('- old')).toBeInTheDocument()
     expect(screen.getByText('+ new')).toBeInTheDocument()
     expect(screen.getByText('+ extra')).toBeInTheDocument()
+  })
+
+  it('shows a separate marker for a final newline change', () => {
+    renderTool()
+    fireEvent.change(screen.getByLabelText('Original Text:'), { target: { value: 'hello' } })
+    fireEvent.change(screen.getByLabelText('Modified Text:'), { target: { value: 'hello\n' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
+    expect(screen.getByText('[Final newline added]')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Download Diff' }))
+    expect(downloadTextFile).toHaveBeenCalledWith('  hello\n[Final newline added]', 'comparison.diff.txt')
   })
 
   it('clears the comparison', () => {
