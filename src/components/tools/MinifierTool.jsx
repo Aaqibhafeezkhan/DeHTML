@@ -4,6 +4,117 @@ import { minifyHtmlSafely } from '../../utils/textTools';
 import { downloadTextFile } from '../../utils/downloadText';
 import styles from './ToolLayout.module.css';
 
+const lineBreak = /[\n\r\u2028\u2029]/;
+const controlHead = /^(?:if|for|while|with|switch|catch)$/;
+const expressionKeyword = /^(?:return|throw|case|delete|void|typeof|new|in|instanceof|else|do|default|extends)$/;
+const ambiguousKeyword = /^(?:await|yield|of|break|continue|debugger)$/;
+
+function minifyJavaScript(input) {
+  const word = /#?[$_\p{ID_Start}0-9][$\u200c\u200d\p{ID_Continue}]*/uy;
+  const punctuation = /\.\.\.|\+\+|--|[=+\-*/%<>^~{}()[\],;:.?&|!]/y;
+  const regexFlags = /[$\u200c\u200d\p{ID_Continue}]*/uy;
+  const delimiter = /^[{}()[\],;:]$/;
+  const compactOperator = /^[=+\-*%<>^~?&|!]/;
+  const anyOperator = /^[=+\-*/%<>^~.?&|!]/;
+
+  function readLiteral(start, quote) {
+    let inClass = false;
+    let text = '';
+    let segment = start;
+    for (let i = start + 1; i < input.length; i++) {
+      const char = input[i];
+      if (char === '\\') {
+        i += input.startsWith('\r\n', i + 1) ? 2 : 1;
+      } else if (quote === '`' && input.startsWith('${', i)) {
+        const expression = compact(i + 2, true);
+        if (!expression) return null;
+        text += input.slice(segment, i + 2) + expression.text;
+        segment = i = expression.end;
+      } else if (quote === '/' && char === '[') {
+        inClass = true;
+      } else if (quote === '/' && char === ']') {
+        inClass = false;
+      } else if (char === quote && !inClass) {
+        let end = i + 1;
+        if (quote === '/') {
+          regexFlags.lastIndex = end;
+          end += regexFlags.exec(input)[0].length;
+        }
+        return { text: text + input.slice(segment, end), end };
+      } else if (quote !== '`' && lineBreak.test(char)) {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  function compact(start, interpolation = false) {
+    const parens = [];
+    let braces = 0;
+    let output = '';
+    let previous = '';
+    let slash = 'regex';
+    let control = false;
+    let i = start;
+    while (i < input.length) {
+      const gap = i;
+      while (i < input.length) {
+        if (/\s/.test(input[i])) i++;
+        else if (input.startsWith('//', i)) {
+          while (i < input.length && !lineBreak.test(input[i])) i++;
+        } else if (input.startsWith('/*', i)) {
+          const end = input.indexOf('*/', i + 2);
+          if (end < 0) break;
+          i = end + 2;
+        } else break;
+      }
+      if (i === input.length) break;
+      const char = input[i];
+      const newline = lineBreak.test(input.slice(gap, i));
+      if (interpolation && char === '}' && !braces) return { text: output, end: i };
+
+      let token;
+      if (!input.startsWith('<!--', i) && !input.startsWith('-->', i) && !input.startsWith('/*', i)) {
+        if (char === '"' || char === "'" || char === '`' || (char === '/' && slash === 'regex')) {
+          token = readLiteral(i, char);
+        } else if (char !== '/' || (slash === 'division' && !newline)) {
+          word.lastIndex = punctuation.lastIndex = i;
+          const text = word.exec(input)?.[0] ?? punctuation.exec(input)?.[0];
+          if (text) token = { text, end: i + text.length };
+        }
+      }
+      // Keep the rest unchanged when a slash or other syntax cannot be classified safely.
+      if (!token) return interpolation ? null : { text: output + input.slice(gap) };
+
+      if (previous && gap < i) {
+        const tight = delimiter.test(previous) || delimiter.test(token.text)
+          || (compactOperator.test(previous) && !anyOperator.test(token.text))
+          || (compactOperator.test(token.text) && !anyOperator.test(previous));
+        output += newline ? '\n' : tight ? '' : ' ';
+      }
+      output += token.text;
+
+      if (char === '(') parens.push(control);
+      if (char === '{') braces++;
+      if (char === '}') braces--;
+      const property = previous === '.';
+      control = !property && (controlHead.test(token.text) || (control && token.text === 'await'));
+      if (char === ')') slash = parens.pop() ? 'regex' : 'division';
+      else if (char === '}' || (!property && ambiguousKeyword.test(token.text))) slash = 'unknown';
+      else if (token.text === '++' || token.text === '--') {
+        if (newline && slash === 'division') slash = 'unknown';
+      } else if ((!property && expressionKeyword.test(token.text)) || /^[=+\-*/%<>^~{([,;:?&|!]$/.test(token.text)
+        || token.text === '...') slash = 'regex';
+      else slash = 'division';
+      previous = token.text;
+      i = token.end;
+    }
+    return interpolation ? null : { text: output };
+  }
+
+  return compact(0).text;
+}
+
 export default function MinifierTool() {
   const [input, setInput] = useState('');
   const [output, setOutput] = useState('');
@@ -15,7 +126,7 @@ export default function MinifierTool() {
     let result = input;
     if (type === 'html') result = minifyHtmlSafely(input);
     else if (type === 'css') result = input.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ').replace(/\s*([{}:;,])\s*/g, '$1').trim();
-    else if (type === 'js') result = input.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*/g, '').replace(/\s+/g, ' ').replace(/\s*([=+\-*/<>{}()[\],;:&|!])\s*/g, '$1').trim();
+    else if (type === 'js') result = minifyJavaScript(input);
     setOutput(result);
     const originalSize = new Blob([input]).size;
     const newSize = new Blob([result]).size;
