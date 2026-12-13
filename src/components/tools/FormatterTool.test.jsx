@@ -87,9 +87,22 @@ describe('FormatterTool', () => {
     expect(screen.getByLabelText('Formatted HTML:')).toHaveValue([
       '<div>',
       '  <script>',
-      '    const a = 1;',
-      '    if (a < 2) { go(); }',
-      '  </script>',
+      'const a = 1;',
+      'if (a < 2) { go(); }',
+      '</script>',
+      '</div>',
+    ].join('\n'))
+  })
+
+  it('preserves blank lines and indentation inside multiline raw text byte-for-byte', () => {
+    renderTool()
+    const input = '<div><script>const s = `line1\n\n  indented`;</script><style>.a > .b {\n  content: " x ";\n\n  color: red;\n}</style></div>'
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue([
+      '<div>',
+      '  <script>const s = `line1\n\n  indented`;</script>',
+      '  <style>.a > .b {\n  content: " x ";\n\n  color: red;\n}</style>',
       '</div>',
     ].join('\n'))
   })

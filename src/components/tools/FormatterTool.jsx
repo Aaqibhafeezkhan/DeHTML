@@ -36,16 +36,10 @@ const FormatterTool = () => {
             raw += tokens[j];
           }
           const at = ' '.repeat(depth * indentWidth);
-          if (closeToken && !raw.includes('\n')) {
-            lines.push(at + token + raw + closeToken);
-          } else {
-            lines.push(at + token);
-            for (const line of raw.split('\n')) {
-              const trimmed = line.trim();
-              if (trimmed) lines.push(' '.repeat((depth + 1) * indentWidth) + trimmed);
-            }
-            if (closeToken) lines.push(at + closeToken);
-          }
+          // Raw contents are preserved byte-for-byte (blank lines and indentation
+          // inside template literals/CSS are content, not formatting): the whole
+          // block goes out as one chunk, exactly as it arrived.
+          lines.push(at + token + raw + (closeToken ?? ''));
           index = closeToken ? j : tokens.length;
           continue;
         }
