@@ -115,6 +115,17 @@ describe('FormatterTool', () => {
     expect(screen.getByLabelText('Formatted HTML:')).toHaveValue(input)
   })
 
+  it('finds the closing tag inside a declaration-like token', () => {
+    renderTool()
+    const input = '<script>const marker = "<!--";</script><p>after</p>'
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue([
+      '<script>const marker = "<!--";</script>',
+      '<p>after</p>',
+    ].join('\n'))
+  })
+
   it('treats the rest of the input as raw text when a script is never closed', () => {
     renderTool()
     const input = '<div><script>const a = 1 < 2;</div>'

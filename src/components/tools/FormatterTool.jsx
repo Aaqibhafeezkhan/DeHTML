@@ -30,9 +30,14 @@ const FormatterTool = () => {
           let raw = '';
           let closeToken = null;
           let j = index + 1;
+          const closeRe = new RegExp('</' + tagName + '(?=[\\s/>])', 'i');
           for (; j < tokens.length; j += 1) {
-            const closeName = tokens[j].match(/^<\/([a-zA-Z][\w:-]*)(?=[\s/>])/)?.[1]?.toLowerCase();
-            if (closeName === tagName) { closeToken = tokens[j]; break; }
+            const closeAt = tokens[j].search(closeRe);
+            if (closeAt >= 0) {
+              raw += tokens[j].slice(0, closeAt);
+              closeToken = tokens[j].slice(closeAt);
+              break;
+            }
             raw += tokens[j];
           }
           const at = ' '.repeat(depth * indentWidth);
