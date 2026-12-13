@@ -47,6 +47,7 @@ export function computeTextDiff(original, modified, ignoreWhitespace = false) {
 }
 
 const BLOCK_ELEMENTS = new Set(['address','article','aside','blockquote','body','caption','dd','details','dialog','div','dl','dt','fieldset','figcaption','figure','footer','form','h1','h2','h3','h4','h5','h6','header','hr','li','main','nav','ol','p','pre','section','summary','table','tbody','td','tfoot','th','thead','tr','ul']);
+const WHITESPACE_SENSITIVE_ELEMENTS = new Set(['pre', 'textarea', 'code']);
 
 function tagName(token) {
   const match = token.match(/^<\s*\/?\s*([a-z][\w:-]*)/i);
@@ -55,8 +56,28 @@ function tagName(token) {
 
 export function minifyHtmlSafely(input) {
   const tokens = (input.match(/<!--[\s\S]*?-->|<![^>]*>|<[^>]*>|[^<]+/g) || []).filter(token => !/^<!--/.test(token));
+  const preserveStack = [];
+
   return tokens.filter((token, index) => {
-    if (!/^\s+$/.test(token)) return true;
+    const isClosingTag = /^<\s*\//.test(token);
+    const isOpeningTag = /^<\s*[a-z]/i.test(token);
+    const name = token.startsWith('<') ? tagName(token) : '';
+
+    if (isClosingTag && WHITESPACE_SENSITIVE_ELEMENTS.has(name)) {
+      const matchIndex = preserveStack.lastIndexOf(name);
+      if (matchIndex !== -1) preserveStack.length = matchIndex;
+      return true;
+    }
+
+    const insideSensitive = preserveStack.length > 0;
+
+    if (isOpeningTag && WHITESPACE_SENSITIVE_ELEMENTS.has(name)) {
+      // These HTML elements stay open even if the start tag ends with a slash.
+      preserveStack.push(name);
+      return true;
+    }
+
+    if (!/^\s+$/.test(token) || insideSensitive) return true;
     let previous = index - 1;
     let next = index + 1;
     while (previous >= 0 && /^\s+$/.test(tokens[previous])) previous -= 1;
