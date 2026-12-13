@@ -126,6 +126,18 @@ describe('FormatterTool', () => {
     ].join('\n'))
   })
 
+  it('splits only the end tag out of a comment token and formats what follows', () => {
+    renderTool()
+    const input = '<script>const marker = "<!--";</script><p>after</p><!-- trailing comment -->';
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue([
+      '<script>const marker = "<!--";</script>',
+      '<p>after</p>',
+      '<!-- trailing comment -->',
+    ].join('\n'))
+  })
+
   it('treats the rest of the input as raw text when a script is never closed', () => {
     renderTool()
     const input = '<div><script>const a = 1 < 2;</div>'

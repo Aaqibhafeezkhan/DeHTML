@@ -11,7 +11,8 @@ const FormatterTool = () => {
 
   const formatHtml = html => {
     const voidElements = new Set(['area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr']);
-    const tokens = html.match(/<!--[\s\S]*?-->|<![^>]*>|<\/?[a-zA-Z][^>]*>|[^<]+|</g) || [];
+    const TOKEN_RE = /<!--[\s\S]*?-->|<![^>]*>|<\/?[a-zA-Z][^>]*>|[^<]+|</g;
+    const tokens = html.match(TOKEN_RE) || [];
     const lines = [];
     let depth = 0;
     for (let index = 0; index < tokens.length; index += 1) {
@@ -35,7 +36,13 @@ const FormatterTool = () => {
             const closeAt = tokens[j].search(closeRe);
             if (closeAt >= 0) {
               raw += tokens[j].slice(0, closeAt);
-              closeToken = tokens[j].slice(closeAt);
+              const afterClose = tokens[j].slice(closeAt);
+              const gt = afterClose.indexOf('>');
+              closeToken = afterClose.slice(0, gt + 1);
+              const rest = afterClose.slice(gt + 1);
+              // Anything after the end tag in this token (a comment token can
+              // swallow following markup) goes back through tokenization.
+              if (rest) tokens.splice(j + 1, 0, ...(rest.match(TOKEN_RE) || []));
               break;
             }
             raw += tokens[j];
