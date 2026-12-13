@@ -14,11 +14,12 @@ function getFormatTokens(html) {
   while ((match = pattern.exec(html))) {
     const token = match[0];
     const tag = getRawTextTag(token);
-    if (!tag || /\/\s*>$/.test(token)) {
+    if (!tag) {
       tokens.push(token);
       continue;
     }
 
+    // In HTML, a trailing slash does not close script or style.
     // Do not tokenize or trim JavaScript and CSS as if they were HTML.
     const closing = new RegExp(`</${tag}[\\t\\n\\f\\r ]*>`, 'gi');
     closing.lastIndex = pattern.lastIndex;

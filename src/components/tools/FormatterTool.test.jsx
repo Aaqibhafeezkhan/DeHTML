@@ -94,6 +94,21 @@ describe('FormatterTool', () => {
     )
   })
 
+  it.each([
+    ['script', 'if (a < b) { const label = "<em>"; }'],
+    ['style', 'main > p::after { content: "<mark>"; }'],
+  ])('preserves raw text after a trailing slash in <%s>', (tag, code) => {
+    renderTool()
+    const raw = `<${tag} />\n${code}\n</${tag}>`
+    fireEvent.change(screen.getByLabelText('Input HTML:'), {
+      target: { value: `<div>${raw}<p>After</p></div>` },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue(
+      `<div>\n  ${raw}\n  <p>After</p>\n</div>`,
+    )
+  })
+
   it('preserves an unclosed raw-text region to the end of the input', () => {
     renderTool()
     const raw = '<script>\nconst label = "<em>";\n// </script-example> is not a closing tag  '
