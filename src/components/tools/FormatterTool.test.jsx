@@ -107,6 +107,14 @@ describe('FormatterTool', () => {
     ].join('\n'))
   })
 
+  it('does not end raw text at a tag-like string with a non-delimiter suffix', () => {
+    renderTool()
+    const input = '<script>const s = "</script.foo>";\nconst t = 1;</script>'
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue(input)
+  })
+
   it('treats the rest of the input as raw text when a script is never closed', () => {
     renderTool()
     const input = '<div><script>const a = 1 < 2;</div>'

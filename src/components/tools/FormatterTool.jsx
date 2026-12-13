@@ -31,7 +31,7 @@ const FormatterTool = () => {
           let closeToken = null;
           let j = index + 1;
           for (; j < tokens.length; j += 1) {
-            const closeName = tokens[j].match(/^<\/([a-zA-Z][\w:-]*)/)?.[1]?.toLowerCase();
+            const closeName = tokens[j].match(/^<\/([a-zA-Z][\w:-]*)(?=[\s/>])/)?.[1]?.toLowerCase();
             if (closeName === tagName) { closeToken = tokens[j]; break; }
             raw += tokens[j];
           }
