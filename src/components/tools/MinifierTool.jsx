@@ -1,3 +1,4 @@
+import { minifyCss } from '../../utils/minifyCss';
 import { useState } from 'react';
 import { useToast } from '../../context/ToastContext';
 import { minifyHtmlSafely } from '../../utils/textTools';
@@ -14,7 +15,7 @@ export default function MinifierTool() {
     if (!input.trim()) { addToast('Please enter some code to minify', 'error'); return; }
     let result = input;
     if (type === 'html') result = minifyHtmlSafely(input);
-    else if (type === 'css') result = input.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ').replace(/\s*([{}:;,])\s*/g, '$1').trim();
+    else if (type === 'css') result = minifyCss(input);
     else if (type === 'js') result = input.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*/g, '').replace(/\s+/g, ' ').replace(/\s*([=+\-*/<>{}()[\],;:&|!])\s*/g, '$1').trim();
     setOutput(result);
     const originalSize = new Blob([input]).size;

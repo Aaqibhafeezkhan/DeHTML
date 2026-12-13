@@ -17,6 +17,30 @@ describe('MinifierTool', () => {
     expect(screen.getByText('Please enter some code to minify')).toBeInTheDocument()
   })
 
+  it.each([
+    [
+      'quoted content',
+      `.notice::before { content: "Please   read\n  the instructions"; }`,
+      `.notice::before{content:"Please   read\n  the instructions";}`,
+    ],
+    [
+      'a quoted URL',
+      "a { background: url('images/my  file  : name.svg'); color: red; }",
+      "a{background:url('images/my  file  : name.svg');color:red;}",
+    ],
+    [
+      'escaped quotes, escaped backslashes, and comment-like string contents',
+      String.raw`a /* discard */ , b { content: 'it\'s   here\' /* keep */ \\' "say \"hello\"   now"; }`,
+      String.raw`a,b{content:'it\'s   here\' /* keep */ \\' "say \"hello\"   now";}`,
+    ],
+  ])('preserves whitespace inside %s when minifying CSS', (_case, input, expected) => {
+    renderTool()
+    fireEvent.click(screen.getByRole('button', { name: 'CSS minification mode' }))
+    fireEvent.change(screen.getByLabelText('Original CSS Code'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Minify Code' }))
+    expect(screen.getByLabelText('Minified Result')).toHaveValue(expected)
+  })
+
   it('minifies html', () => {
     renderTool()
     fireEvent.change(screen.getByPlaceholderText('Paste your HTML here...'), { target: { value: '<div>  <!-- x --> <span> hi </span> </div>' } })
