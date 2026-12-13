@@ -62,7 +62,7 @@ const FormatterTool = () => {
           let raw = '';
           let closeToken = null;
           let j = index + 1;
-          const closeRe = new RegExp('</' + tagName + '(?=[\\s/>])', 'i');
+          const closeRe = new RegExp('</' + tagName + '(?=[\\t\\n\\f\\r />])', 'i');
           for (; j < tokens.length; j += 1) {
             const closeAt = tokens[j].search(closeRe);
             if (closeAt >= 0) {

@@ -138,6 +138,28 @@ describe('FormatterTool', () => {
     ].join('\n'))
   })
 
+  it('does not end script raw text at a tag-like string with a non-breaking space', () => {
+    renderTool()
+    const input = '<script>const marker = "</script\u00a0x>"; const after = 1;</script><p>tail</p>'
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue([
+      '<script>const marker = "</script\u00a0x>"; const after = 1;</script>',
+      '<p>tail</p>',
+    ].join('\n'))
+  })
+
+  it('does not end style raw text at a tag-like string with a non-breaking space', () => {
+    renderTool()
+    const input = '<style>.a::after { content: "</style\u00a0x"; }</style><p>tail</p>'
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue([
+      '<style>.a::after { content: "</style\u00a0x"; }</style>',
+      '<p>tail</p>',
+    ].join('\n'))
+  })
+
   it('treats the rest of the input as raw text when a script is never closed', () => {
     renderTool()
     const input = '<div><script>const a = 1 < 2;</div>'
