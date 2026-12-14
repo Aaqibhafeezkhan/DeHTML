@@ -1,5 +1,5 @@
 export function getTextStatistics(text = '') {
-  const characters = text.length;
+  const characters = Array.from(text).length;
   const trimmed = text.trim();
   const words = trimmed ? trimmed.split(/\s+/).length : 0;
   const lines = trimmed ? text.split(/\r\n|\r|\n/).length : 0;
