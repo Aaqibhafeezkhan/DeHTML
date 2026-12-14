@@ -49,6 +49,8 @@ Input:  &lt;strong&gt;Hello&lt;/strong&gt;
 Output: Hello
 ```
 
+Spaces, tabs, and line breaks can be processed on their own. When pasting into the input (including inserting at the caret or replacing a selection), if the result contains only spaces, tabs, or line breaks, Copy and Download preserve pasted CRLF line endings even though the textarea displays them as normal line breaks.
+
 ### Compare text
 
 The Diff Viewer aligns matching lines in the original and modified inputs. It prefixes unchanged lines with two spaces, removed lines with `-`, and added lines with `+`. A bracketed final newline marker appears in the result and the download when an ending line break is added or removed.
