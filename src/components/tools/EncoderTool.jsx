@@ -3,6 +3,8 @@ import { useToast } from '../../context/ToastContext';
 import { downloadTextFile } from '../../utils/downloadText';
 import styles from './ToolLayout.module.css';
 
+const isLineWhitespace = (text) => /^[ \t\r\n]+$/.test(text);
+
 const EncoderTool = () => {
   const { addToast } = useToast();
   const [input, setInput] = useState('');
@@ -15,16 +17,31 @@ const EncoderTool = () => {
     setOutput('');
   };
 
+  const handlePaste = (event) => {
+    const pasted = event.clipboardData.getData('text/plain');
+    const field = event.currentTarget;
+    // Preserve raw line endings for a whole-field whitespace paste before textarea normalization.
+    if (pasted.includes('\r') && isLineWhitespace(pasted) && field.selectionStart === 0 && field.selectionEnd === field.value.length) {
+      event.preventDefault();
+      setInput(pasted);
+    }
+  };
+
   const handleProcess = () => {
-    if (!input.trim()) { addToast('Please enter some text to process.', 'error'); return; }
+    if (!input) { addToast('Please enter some text to process.', 'error'); return; }
     try {
-      const div = document.createElement('div');
-      if (mode === 'encode') { div.textContent = input; setOutput(div.innerHTML); addToast('Text encoded successfully!', 'success'); }
-      else { div.innerHTML = input; setOutput(div.textContent || div.innerText || ''); addToast('Text decoded successfully!', 'success'); }
+      if (isLineWhitespace(input)) {
+        setOutput(input);
+      } else {
+        const div = document.createElement('div');
+        if (mode === 'encode') { div.textContent = input; setOutput(div.innerHTML); }
+        else { div.innerHTML = input; setOutput(div.textContent || div.innerText || ''); }
+      }
+      addToast(mode === 'encode' ? 'Text encoded successfully!' : 'Text decoded successfully!', 'success');
     } catch { addToast('Error processing text.', 'error'); }
   };
   const handleCopy = async () => {
-    if (!output.trim()) { addToast('No text to copy!', 'error'); return; }
+    if (!output) { addToast('No text to copy!', 'error'); return; }
     try { await navigator.clipboard.writeText(output); addToast('Text copied to clipboard!', 'success'); }
     catch { addToast('Failed to copy text.', 'error'); }
   };
@@ -43,7 +60,7 @@ const EncoderTool = () => {
       <div className={styles.editorGrid}>
         <div className={styles.inputGroup}>
           <label className={styles.label} htmlFor="encoder-input">Input Text:</label>
-          <textarea id="encoder-input" value={input} onChange={e => setInput(e.target.value)} placeholder={`Paste your text to ${mode} here...`} className={styles.textarea} />
+          <textarea id="encoder-input" value={input} onChange={e => setInput(e.target.value)} onPaste={handlePaste} placeholder={`Paste your text to ${mode} here...`} className={styles.textarea} />
         </div>
         <div className={styles.inputGroup}>
           <label className={styles.label} htmlFor="encoder-output">Output Text:</label>

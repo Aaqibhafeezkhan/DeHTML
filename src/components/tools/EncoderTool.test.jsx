@@ -66,6 +66,38 @@ describe('EncoderTool', () => {
     expect(filenames).toEqual([to === 'Decode' ? 'decoded.txt' : 'encoded.html.txt'])
   })
 
+  it('still encodes a non-breaking space as an entity', () => {
+    renderTool()
+    fireEvent.change(screen.getByLabelText('Input Text:'), { target: { value: '\u00a0' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Encode', exact: true }))
+    expect(screen.getByLabelText('Output Text:')).toHaveValue('&nbsp;')
+  })
+
+  describe.each(['Encode', 'Decode'])('%s whitespace', (operation) => {
+    it.each(['   ', '\t\t', '\n\n'])('preserves %j and allows copying', async (input) => {
+      renderTool()
+      fireEvent.click(screen.getByRole('button', { name: operation + ' HTML Entities' }))
+      fireEvent.change(screen.getByLabelText('Input Text:'), { target: { value: input } })
+      fireEvent.click(screen.getByRole('button', { name: operation, exact: true }))
+      expect(screen.getByLabelText('Output Text:')).toHaveValue(input)
+      expect(screen.getByRole('button', { name: 'Download' })).toBeEnabled()
+      fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+      await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith(input))
+    })
+
+    it('preserves pasted CRLF when copying output', async () => {
+      renderTool()
+      fireEvent.click(screen.getByRole('button', { name: operation + ' HTML Entities' }))
+      const inputArea = screen.getByLabelText('Input Text:')
+      const input = ' \r\n\t\r\n'
+      expect(fireEvent.paste(inputArea, { clipboardData: { getData: () => input } })).toBe(false)
+      fireEvent.click(screen.getByRole('button', { name: operation, exact: true }))
+      expect(screen.getByLabelText('Output Text:')).toHaveValue(' \n\t\n')
+      fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+      await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith(input))
+    })
+  })
+
   it('handles empty input, copy and reset', async () => {
     renderTool()
     fireEvent.click(screen.getByRole('button', { name: 'Encode' }))
