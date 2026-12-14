@@ -49,7 +49,7 @@ Input:  &lt;strong&gt;Hello&lt;/strong&gt;
 Output: Hello
 ```
 
-Spaces, tabs, and line breaks can be processed on their own. When pasting whitespace-only text into an empty or fully selected input, Copy and Download preserve pasted CRLF line endings even though the textarea displays them as normal line breaks.
+Spaces, tabs, and line breaks can be processed on their own. When pasting into the input (including inserting at the caret or replacing a selection), if the result contains only spaces, tabs, or line breaks, Copy and Download preserve pasted CRLF line endings even though the textarea displays them as normal line breaks.
 
 ### Compare text
 

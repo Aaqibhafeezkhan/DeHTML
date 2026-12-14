@@ -5,6 +5,18 @@ import styles from './ToolLayout.module.css';
 
 const isLineWhitespace = (text) => /^[ \t\r\n]+$/.test(text);
 
+const normalizeLineEndings = (text) => text.replace(/\r\n?/g, '\n');
+
+// Textarea selection offsets count CRLF as one character.
+const rawOffset = (text, offset) => {
+  let raw = 0;
+  for (let i = 0; i < offset && raw < text.length; i += 1) {
+    if (text[raw] === '\r' && text[raw + 1] === '\n') raw += 1;
+    raw += 1;
+  }
+  return raw;
+};
+
 const EncoderTool = () => {
   const { addToast } = useToast();
   const [input, setInput] = useState('');
@@ -19,12 +31,21 @@ const EncoderTool = () => {
 
   const handlePaste = (event) => {
     const pasted = event.clipboardData.getData('text/plain');
+    if (!pasted || !(pasted.includes('\r') || input.includes('\r'))) return;
+
     const field = event.currentTarget;
-    // Preserve raw line endings for a whole-field whitespace paste before textarea normalization.
-    if (pasted.includes('\r') && isLineWhitespace(pasted) && field.selectionStart === 0 && field.selectionEnd === field.value.length) {
-      event.preventDefault();
-      setInput(pasted);
-    }
+    const start = field.selectionStart;
+    const end = field.selectionEnd;
+    const next = input.slice(0, rawOffset(input, start)) + pasted + input.slice(rawOffset(input, end));
+    if (!isLineWhitespace(next)) return;
+
+    event.preventDefault();
+    // Set the controlled DOM value through its setter so a later change event
+    // does not overwrite the raw line endings with the textarea's normalized text.
+    field.value = normalizeLineEndings(next);
+    const caret = normalizeLineEndings(input.slice(0, rawOffset(input, start)) + pasted).length;
+    field.setSelectionRange(caret, caret);
+    setInput(next);
   };
 
   const handleProcess = () => {
@@ -60,7 +81,7 @@ const EncoderTool = () => {
       <div className={styles.editorGrid}>
         <div className={styles.inputGroup}>
           <label className={styles.label} htmlFor="encoder-input">Input Text:</label>
-          <textarea id="encoder-input" value={input} onChange={e => setInput(e.target.value)} onPaste={handlePaste} placeholder={`Paste your text to ${mode} here...`} className={styles.textarea} />
+          <textarea id="encoder-input" value={normalizeLineEndings(input)} onChange={e => setInput(e.target.value)} onPaste={handlePaste} placeholder={`Paste your text to ${mode} here...`} className={styles.textarea} />
         </div>
         <div className={styles.inputGroup}>
           <label className={styles.label} htmlFor="encoder-output">Output Text:</label>

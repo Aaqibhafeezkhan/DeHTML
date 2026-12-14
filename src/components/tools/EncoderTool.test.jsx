@@ -85,6 +85,24 @@ describe('EncoderTool', () => {
       await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith(input))
     })
 
+    it.each([
+      [' \t ', 1, 1, '\r\n', ' \r\n\t ', 2],
+      [' \t\n ', 1, 3, '\r\n\t', ' \r\n\t ', 3],
+    ])('preserves CRLF when pasting into existing whitespace (%j)', async (initial, start, end, pasted, expected, caret) => {
+      renderTool()
+      fireEvent.click(screen.getByRole('button', { name: operation + ' HTML Entities' }))
+      const inputArea = screen.getByLabelText('Input Text:')
+      fireEvent.change(inputArea, { target: { value: initial } })
+      inputArea.setSelectionRange(start, end)
+      expect(fireEvent.paste(inputArea, { clipboardData: { getData: () => pasted } })).toBe(false)
+      expect(inputArea).toHaveValue(expected.replace(/\r\n/g, '\n'))
+      expect(inputArea.selectionStart).toBe(caret)
+      expect(inputArea.selectionEnd).toBe(caret)
+      fireEvent.click(screen.getByRole('button', { name: operation, exact: true }))
+      fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+      await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith(expected))
+    })
+
     it('preserves pasted CRLF when copying output', async () => {
       renderTool()
       fireEvent.click(screen.getByRole('button', { name: operation + ' HTML Entities' }))
