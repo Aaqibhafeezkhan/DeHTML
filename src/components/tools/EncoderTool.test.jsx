@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import EncoderTool from './EncoderTool'
 import ToastContainer from '../ToastContainer'
 import { ToastProvider } from '../../context/ToastContext'
@@ -9,6 +9,8 @@ const renderTool = () => render(<ToastProvider><EncoderTool /><ToastContainer />
 beforeEach(() => {
   Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
 })
+
+afterEach(() => vi.restoreAllMocks())
 
 describe('EncoderTool', () => {
   it('encodes entities', async () => {
@@ -24,6 +26,44 @@ describe('EncoderTool', () => {
     fireEvent.change(screen.getByPlaceholderText('Paste your text to decode here...'), { target: { value: '&lt;strong&gt;Hello&lt;/strong&gt;' } })
     fireEvent.click(screen.getByRole('button', { name: 'Decode' }))
     await waitFor(() => expect(screen.getAllByRole('textbox')[1]).toHaveValue('<strong>Hello</strong>'))
+  })
+
+  it.each([
+    ['Encode', 'Decode', '&lt;p&gt;Hello&lt;/p&gt;'],
+    ['Decode', 'Encode', '&lt;p&gt;Hello&lt;/p&gt;'],
+  ])('invalidates %s output when switching to %s', (from, to, input) => {
+    renderTool()
+    const select = (operation) => fireEvent.click(screen.getByRole('button', { name: operation + ' HTML Entities' }))
+    const process = (operation) => fireEvent.click(screen.getByRole('button', { name: operation, exact: true }))
+    const inputArea = screen.getByLabelText('Input Text:')
+    const outputArea = screen.getByLabelText('Output Text:')
+    const download = screen.getByRole('button', { name: 'Download' })
+    const filenames = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () {
+      filenames.push(this.download)
+    })
+
+    select(from)
+    fireEvent.change(inputArea, { target: { value: input } })
+    process(from)
+    const oldOutput = outputArea.value
+    expect(oldOutput).not.toBe('')
+    select(from)
+    expect(outputArea).toHaveValue(oldOutput)
+
+    select(to)
+    expect(inputArea).toHaveValue(input)
+    expect(outputArea).toHaveValue('')
+    expect(download).toBeDisabled()
+    fireEvent.click(download)
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+    expect(filenames).toEqual([])
+    expect(navigator.clipboard.writeText).not.toHaveBeenCalled()
+
+    process(to)
+    expect(outputArea).toHaveValue(to === 'Decode' ? '<p>Hello</p>' : '&amp;lt;p&amp;gt;Hello&amp;lt;/p&amp;gt;')
+    fireEvent.click(download)
+    expect(filenames).toEqual([to === 'Decode' ? 'decoded.txt' : 'encoded.html.txt'])
   })
 
   it('handles empty input, copy and reset', async () => {
