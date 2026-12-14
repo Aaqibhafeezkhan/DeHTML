@@ -5,10 +5,10 @@ import ToastContainer from '../ToastContainer'
 import { ToastProvider } from '../../context/ToastContext'
 import React, { useState } from 'react'
 
-const TestWrapper = ({ initialInput = '<p>Hello <b>World</b></p>' }) => {
+const TestWrapper = ({ initialInput = '<p>Hello <b>World</b></p>', mounted = true }) => {
   const [input, setInput] = useState(initialInput)
   const [output, setOutput] = useState('')
-  return <ToastProvider><StripperTool input={input} setInput={setInput} output={output} setOutput={setOutput} /><ToastContainer /><div data-testid="output-value">{output}</div></ToastProvider>
+  return <ToastProvider>{mounted && <StripperTool input={input} setInput={setInput} output={output} setOutput={setOutput} />}<ToastContainer /><div data-testid="output-value">{output}</div></ToastProvider>
 }
 
 describe('StripperTool', () => {
@@ -67,6 +67,29 @@ describe('StripperTool', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
     await act(async () => {})
     expect(screen.getByText('Failed to copy text. Please try again.')).toBeInTheDocument()
+  })
+
+  it('cancels a pending result on Reset and allows a fresh strip', () => {
+    render(<TestWrapper />)
+    fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }))
+    act(() => vi.advanceTimersByTime(100))
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: '<p>New</p>' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }))
+    act(() => vi.advanceTimersByTime(200))
+    expect(screen.getByRole('button', { name: 'Stripping...' })).toBeDisabled()
+    expect(screen.getByLabelText('Plain Text Output:')).toHaveValue('')
+    act(() => vi.advanceTimersByTime(100))
+    expect(screen.getByLabelText('Plain Text Output:')).toHaveValue('New')
+  })
+
+  it('does not write to shared output after leaving the tool', () => {
+    const view = render(<TestWrapper />)
+    fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }))
+    view.rerender(<TestWrapper mounted={false} />)
+    act(() => vi.advanceTimersByTime(300))
+    expect(screen.getByTestId('output-value')).toBeEmptyDOMElement()
+    expect(screen.queryByText('HTML tags stripped successfully!')).not.toBeInTheDocument()
   })
 
   it('resets both fields', () => {
