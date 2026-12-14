@@ -160,6 +160,28 @@ describe('FormatterTool', () => {
     ].join('\n'))
   })
 
+  it('ends script raw text at a closing tag with a slash delimiter', () => {
+    renderTool()
+    const input = '<script>const a = 1;</script/><p>after</p>'
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue([
+      '<script>const a = 1;</script/>',
+      '<p>after</p>',
+    ].join('\n'))
+  })
+
+  it('ends style raw text at a closing tag with a slash delimiter', () => {
+    renderTool()
+    const input = '<style>.a { color: red; }</style/><p>after</p>'
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue([
+      '<style>.a { color: red; }</style/>',
+      '<p>after</p>',
+    ].join('\n'))
+  })
+
   it('treats the rest of the input as raw text when a script is never closed', () => {
     renderTool()
     const input = '<div><script>const a = 1 < 2;</div>'
