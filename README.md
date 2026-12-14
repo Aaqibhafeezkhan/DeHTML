@@ -89,7 +89,7 @@ The Formatter uses two spaces per level by default. Select **4 spaces** before f
 
 ### Minify code
 
-The Minifier offers separate HTML, CSS, and JavaScript modes. For example, HTML comments are removed and whitespace is collapsed:
+The Minifier offers separate HTML, CSS, and JavaScript modes. JavaScript mode preserves string, template text, and regular-expression contents while removing comments and compacting whitespace where possible. For example, in HTML mode, comments are removed and whitespace is collapsed:
 
 ```html
 <!-- greeting -->

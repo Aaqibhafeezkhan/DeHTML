@@ -87,6 +87,62 @@ describe('MinifierTool', () => {
     expect(screen.getByPlaceholderText('Minified output will appear here...')).toHaveValue('const x=1+2;')
   })
 
+  it.each([
+    [
+      'quoted strings',
+      [
+        'const url = "https://example.com/a//b"; // remove this',
+        String.raw`const single = 'it\'s /* text */  // text';`,
+        String.raw`const double = "say \"hi\"  /* text */  // text";`,
+      ].join('\n'),
+      [
+        'const url="https://example.com/a//b";',
+        String.raw`const single='it\'s /* text */  // text';`,
+        String.raw`const double="say \"hi\"  /* text */  // text";`,
+      ].join('\n'),
+    ],
+    [
+      'templates and nested interpolation',
+      [
+        'const message = `Use \\` and // /* text */',
+        '  ${ `nested // /* text */ ${ 1 /* remove this */ + 2 }` }`; // remove this too',
+      ].join('\n'),
+      [
+        'const message=`Use \\` and // /* text */',
+        '  ${`nested // /* text */ ${1+2}`}`;',
+      ].join('\n'),
+    ],
+    [
+      'regular expressions alongside division',
+      [
+        String.raw`const pattern = /a\/\/  [/*]b/gi; /* remove this */`,
+        String.raw`if (pattern) /[//]/.test("x"); // remove this too`,
+        'const ratio = 4 / /* divisor */ 2;',
+      ].join('\n'),
+      [
+        String.raw`const pattern= /a\/\/  [/*]b/gi;`,
+        String.raw`if(pattern)/[//]/.test("x");`,
+        'const ratio=4 / 2;',
+      ].join('\n'),
+    ],
+    [
+      'line breaks and token separators',
+      'function f() { return /*\nremove this */ 1; }\nconst/**/c = 1 + /* remove this too */ +2;',
+      'function f(){return\n1;}\nconst c=1+ +2;',
+    ],
+    [
+      'unclassified slash after a closing brace',
+      'if (true) {} /[//]/.test("x");',
+      'if(true){} /[//]/.test("x");',
+    ],
+  ])('minifies JS without changing %s', (_name, input, output) => {
+    renderTool()
+    fireEvent.click(screen.getByRole('button', { name: 'JS minification mode' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Original JS Code' }), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Minify Code' }))
+    expect(screen.getByRole('textbox', { name: 'Minified Result' })).toHaveValue(output)
+  })
+
   it('copies and clears output', async () => {
     renderTool()
     fireEvent.change(screen.getByPlaceholderText('Paste your HTML here...'), { target: { value: '<p>Hello</p>' } })
