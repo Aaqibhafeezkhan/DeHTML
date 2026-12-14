@@ -21,7 +21,7 @@ function getFormatTokens(html) {
 
     // In HTML, a trailing slash does not close script or style.
     // Do not tokenize or trim JavaScript and CSS as if they were HTML.
-    const closing = new RegExp(`</${tag}[\\t\\n\\f\\r ]*>`, 'gi');
+    const closing = new RegExp(`</${tag}[\\t\\n\\f\\r /]*>`, 'gi');
     closing.lastIndex = pattern.lastIndex;
     const end = closing.exec(html) ? closing.lastIndex : html.length;
     tokens.push(html.slice(match.index, end));

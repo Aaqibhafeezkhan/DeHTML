@@ -55,6 +55,143 @@ describe('FormatterTool', () => {
     expect(output).toHaveValue('<main>\n  <section>\n    <p>Text</p>\n  </section>\n  <hr>\n</main>')
   })
 
+  it('treats script content as raw text, not markup', () => {
+    renderTool()
+    const input = '<div><script>const ok = a < b && c > d; const s = "<span>x</span>"; const f = () => 1;</script></div>'
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue([
+      '<div>',
+      '  <script>const ok = a < b && c > d; const s = "<span>x</span>"; const f = () => 1;</script>',
+      '</div>',
+    ].join('\n'))
+  })
+
+  it('treats style content as raw text and matches mixed-case closing tags', () => {
+    renderTool()
+    const input = '<STYLE>ul > li > a { color: red; }</StYlE><SCRIPT>if (a < b) go();</SCRIPT><p>x</p>'
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue([
+      '<STYLE>ul > li > a { color: red; }</StYlE>',
+      '<SCRIPT>if (a < b) go();</SCRIPT>',
+      '<p>x</p>',
+    ].join('\n'))
+  })
+
+  it('keeps multi-line script content line by line', () => {
+    renderTool()
+    const input = '<div><script>\nconst a = 1;\nif (a < 2) { go(); }\n</script></div>'
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue([
+      '<div>',
+      '  <script>',
+      'const a = 1;',
+      'if (a < 2) { go(); }',
+      '</script>',
+      '</div>',
+    ].join('\n'))
+  })
+
+  it('preserves blank lines and indentation inside multiline raw text byte-for-byte', () => {
+    renderTool()
+    const input = '<div><script>const s = `line1\n\n  indented`;</script><style>.a > .b {\n  content: " x ";\n\n  color: red;\n}</style></div>'
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue([
+      '<div>',
+      '  <script>const s = `line1\n\n  indented`;</script>',
+      '  <style>.a > .b {\n  content: " x ";\n\n  color: red;\n}</style>',
+      '</div>',
+    ].join('\n'))
+  })
+
+  it('does not end raw text at a tag-like string with a non-delimiter suffix', () => {
+    renderTool()
+    const input = '<script>const s = "</script.foo>";\nconst t = 1;</script>'
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue(input)
+  })
+
+  it('finds the closing tag inside a declaration-like token', () => {
+    renderTool()
+    const input = '<script>const marker = "<!--";</script><p>after</p>'
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue([
+      '<script>const marker = "<!--";</script>',
+      '<p>after</p>',
+    ].join('\n'))
+  })
+
+  it('splits only the end tag out of a comment token and formats what follows', () => {
+    renderTool()
+    const input = '<script>const marker = "<!--";</script><p>after</p><!-- trailing comment -->';
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue([
+      '<script>const marker = "<!--";</script>',
+      '<p>after</p>',
+      '<!-- trailing comment -->',
+    ].join('\n'))
+  })
+
+  it('does not end script raw text at a tag-like string with a non-breaking space', () => {
+    renderTool()
+    const input = '<script>const marker = "</script\u00a0x>"; const after = 1;</script><p>tail</p>'
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue([
+      '<script>const marker = "</script\u00a0x>"; const after = 1;</script>',
+      '<p>tail</p>',
+    ].join('\n'))
+  })
+
+  it('does not end style raw text at a tag-like string with a non-breaking space', () => {
+    renderTool()
+    const input = '<style>.a::after { content: "</style\u00a0x"; }</style><p>tail</p>'
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue([
+      '<style>.a::after { content: "</style\u00a0x"; }</style>',
+      '<p>tail</p>',
+    ].join('\n'))
+  })
+
+  it('ends script raw text at a closing tag with a slash delimiter', () => {
+    renderTool()
+    const input = '<script>const a = 1;</script/><p>after</p>'
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue([
+      '<script>const a = 1;</script/>',
+      '<p>after</p>',
+    ].join('\n'))
+  })
+
+  it('ends style raw text at a closing tag with a slash delimiter', () => {
+    renderTool()
+    const input = '<style>.a { color: red; }</style/><p>after</p>'
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue([
+      '<style>.a { color: red; }</style/>',
+      '<p>after</p>',
+    ].join('\n'))
+  })
+
+  it('treats the rest of the input as raw text when a script is never closed', () => {
+    renderTool()
+    const input = '<div><script>const a = 1 < 2;</div>'
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    const output = screen.getByLabelText('Formatted HTML:').value
+    expect(output).toContain('const a = 1 < 2;')
+    expect(output).toContain('<script>')
+  })
+
   it('copies output and resets state', async () => {
     renderTool()
     fireEvent.change(screen.getByPlaceholderText('Paste your unformatted HTML here...'), { target: { value: '<p>Hello</p>' } })
