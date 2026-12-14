@@ -5,7 +5,7 @@ const ToastContainer = () => {
   const { toasts } = useToast();
 
   return (
-    <div style={{
+    <div role="status" aria-live="polite" style={{
       position: 'fixed',
       bottom: '2rem',
       right: '2rem',
