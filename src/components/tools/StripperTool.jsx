@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useToast } from '../../context/ToastContext';
 import { downloadTextFile } from '../../utils/downloadText';
 import styles from './ToolLayout.module.css';
@@ -6,6 +6,9 @@ import styles from './ToolLayout.module.css';
 const StripperTool = ({ input, setInput, output, setOutput }) => {
   const { addToast } = useToast();
   const [isStripping, setIsStripping] = useState(false);
+  const stripTimeoutRef = useRef(null);
+  useEffect(() => () => clearTimeout(stripTimeoutRef.current), []);
+
   const stripHtml = html => {
     const temp = document.createElement('div');
     temp.innerHTML = html;
@@ -45,9 +48,11 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
     }).join('');
   };
   const handleStrip = () => {
+    if (stripTimeoutRef.current !== null) return;
     if (!input.trim()) { addToast('Please enter some HTML text to strip.', 'error'); return; }
     setIsStripping(true);
-    setTimeout(() => {
+    stripTimeoutRef.current = setTimeout(() => {
+      stripTimeoutRef.current = null;
       const stripped = stripHtml(input);
       setOutput(stripped);
       setIsStripping(false);
@@ -63,7 +68,14 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
     if (downloadTextFile(output, 'stripped.txt')) addToast('Plain text downloaded.', 'success');
     else addToast('There is no output to download.', 'warning');
   };
-  const handleReset = () => { setInput(''); setOutput(''); addToast('Text areas cleared!', 'success'); };
+  const handleReset = () => {
+    clearTimeout(stripTimeoutRef.current);
+    stripTimeoutRef.current = null;
+    setIsStripping(false);
+    setInput('');
+    setOutput('');
+    addToast('Text areas cleared!', 'success');
+  };
   return (
     <div className={styles.container}>
       <div className={styles.editorGrid}>
