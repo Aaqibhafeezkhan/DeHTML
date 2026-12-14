@@ -9,6 +9,12 @@ const EncoderTool = () => {
   const [output, setOutput] = useState('');
   const [mode, setMode] = useState('encode');
 
+  const changeMode = (nextMode) => {
+    if (nextMode === mode) return;
+    setMode(nextMode);
+    setOutput('');
+  };
+
   const handleProcess = () => {
     if (!input.trim()) { addToast('Please enter some text to process.', 'error'); return; }
     try {
@@ -31,8 +37,8 @@ const EncoderTool = () => {
   return (
     <div className={styles.container}>
       <div className={styles.actions} style={{ marginBottom: '0.5rem' }}>
-        <button onClick={() => setMode('encode')} className={mode === 'encode' ? styles.btnPrimary : styles.btnSecondary}>Encode HTML Entities</button>
-        <button onClick={() => setMode('decode')} className={mode === 'decode' ? styles.btnPrimary : styles.btnSecondary}>Decode HTML Entities</button>
+        <button onClick={() => changeMode('encode')} className={mode === 'encode' ? styles.btnPrimary : styles.btnSecondary}>Encode HTML Entities</button>
+        <button onClick={() => changeMode('decode')} className={mode === 'decode' ? styles.btnPrimary : styles.btnSecondary}>Decode HTML Entities</button>
       </div>
       <div className={styles.editorGrid}>
         <div className={styles.inputGroup}>
