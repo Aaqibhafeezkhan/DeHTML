@@ -5,6 +5,7 @@ import Footer from './Footer'
 import TabBar from './TabBar'
 import StatsPanel from './StatsPanel'
 import ToastContainer from './ToastContainer'
+import { formatStatsSummary } from '../utils/textTools'
 import { ToastProvider, useToast } from '../context/ToastContext'
 
 const ToastHarness = () => {
@@ -39,6 +40,20 @@ describe('shared components', () => {
     expect(screen.getAllByText('0').length).toBe(2)
     rerender(<ToastProvider><StatsPanel text="" /></ToastProvider>)
     expect(screen.queryByText('Characters')).not.toBeInTheDocument()
+  })
+
+  it('counts Unicode code points for supplementary-plane emoji in StatsPanel and summary', () => {
+    const { rerender } = render(<ToastProvider><StatsPanel text="abc" /></ToastProvider>)
+    expect(screen.getByText('3')).toBeInTheDocument()
+    expect(formatStatsSummary('abc')).toBe('Characters: 3\nWords: 1\nLines: 1')
+
+    rerender(<ToastProvider><StatsPanel text="A😀B" /></ToastProvider>)
+    expect(screen.getByText('3')).toBeInTheDocument()
+    expect(formatStatsSummary('A😀B')).toBe('Characters: 3\nWords: 1\nLines: 1')
+
+    rerender(<ToastProvider><StatsPanel text="😀🎉🚀" /></ToastProvider>)
+    expect(screen.getByText('3')).toBeInTheDocument()
+    expect(formatStatsSummary('😀🎉🚀')).toBe('Characters: 3\nWords: 1\nLines: 1')
   })
 
   it('adds and expires a toast', () => {
