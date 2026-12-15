@@ -62,6 +62,19 @@ describe('MinifierTool', () => {
     )
   })
 
+  it('preserves leading and trailing whitespace in text nodes', () => {
+    renderTool()
+    const input = screen.getByPlaceholderText('Paste your HTML here...')
+    const output = screen.getByPlaceholderText('Minified output will appear here...')
+    fireEvent.change(input, { target: { value: '  Keep this spacing  ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Minify Code' }))
+    expect(output).toHaveValue('  Keep this spacing  ')
+
+    fireEvent.change(input, { target: { value: '  Hello <strong>world</strong>  ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Minify Code' }))
+    expect(output).toHaveValue('  Hello <strong>world</strong>  ')
+  })
+
   it('preserves whitespace in a standalone code element', () => {
     renderTool()
     const input = '<code><span>a</span>   <span>b</span>   <div>c</div></code>'
