@@ -10,7 +10,8 @@ describe('PreviewerTool', () => {
   it('renders an accessible empty preview by default', () => {
     renderWithToast(<PreviewerTool />)
     expect(screen.getByRole('textbox')).toHaveValue('')
-    expect(screen.getByRole('status')).toHaveTextContent(/No preview input yet/)
+    const inlineStatus = screen.getByText(/No preview input yet/, { selector: 'p' })
+    expect(inlineStatus).toHaveAttribute('role', 'status')
     const preview = screen.getByTitle('Preview')
     expect(preview).toHaveAttribute('sandbox', '')
     expect(preview.getAttribute('sandbox')).not.toContain('allow-scripts')

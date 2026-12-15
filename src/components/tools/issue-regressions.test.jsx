@@ -80,7 +80,8 @@ describe('accessible tool interactions', () => {
   it('shows a useful empty diff and does not reject empty input', () => {
     renderWithToast(<DiffTool />);
     fireEvent.click(screen.getByRole('button',{name:'Compare Texts'}));
-    expect(screen.getByRole('status')).toHaveTextContent('No differences found');
+    const inlineStatus = screen.getByText('No differences found.', { selector: 'p' });
+    expect(inlineStatus).toHaveAttribute('role', 'status');
   });
 });
 
