@@ -56,11 +56,23 @@ describe('StripperTool', () => {
     render(<TestWrapper />)
     fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
     expect(screen.getByText('No text to copy!')).toBeInTheDocument()
+    expect(navigator.clipboard.writeText).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }))
     act(() => vi.advanceTimersByTime(300))
     fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
     await act(async () => {})
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith('Hello World')
+  })
+
+  it('copies whitespace-only preformatted output exactly', async () => {
+    const whitespace = '  \t\n\n  '
+    render(<TestWrapper initialInput={`<pre>${whitespace}</pre>`} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }))
+    act(() => vi.advanceTimersByTime(300))
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+    })
+    expect(navigator.clipboard.writeText).toHaveBeenCalledExactlyOnceWith(whitespace)
   })
 
   it('reports clipboard failure', async () => {

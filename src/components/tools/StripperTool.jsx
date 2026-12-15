@@ -61,7 +61,7 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
     }, 300);
   };
   const handleCopy = async () => {
-    if (!output.trim()) { addToast('No text to copy!', 'error'); return; }
+    if (output === '') { addToast('No text to copy!', 'error'); return; }
     try { await navigator.clipboard.writeText(output); addToast('Text copied to clipboard!', 'success'); }
     catch { addToast('Failed to copy text. Please try again.', 'error'); }
   };
