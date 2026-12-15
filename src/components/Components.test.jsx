@@ -56,6 +56,19 @@ describe('shared components', () => {
     expect(formatStatsSummary('😀🎉🚀')).toBe('Characters: 3\nWords: 1\nLines: 1')
   })
 
+  it('exposes toasts in a polite live region and announces new ones', () => {
+    vi.useFakeTimers()
+    try {
+      render(<ToastProvider><ToastHarness /><ToastContainer /></ToastProvider>)
+      const region = screen.getByRole('status')
+      expect(region).toHaveAttribute('aria-live', 'polite')
+      fireEvent.click(screen.getByRole('button', { name: 'Add toast' }))
+      expect(region).toHaveTextContent('Hello')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('adds and expires a toast', () => {
     vi.useFakeTimers()
     try {

@@ -14,7 +14,8 @@ describe('DiffTool', () => {
   it('shows an explicit no-differences result when both fields are empty', () => {
     renderTool()
     fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
-    expect(screen.getByRole('status')).toHaveTextContent('No differences found.')
+    const inlineStatus = screen.getByText('No differences found.', { selector: 'p' })
+    expect(inlineStatus).toHaveAttribute('role', 'status')
   })
 
   it('shows equal, removed and added lines', () => {
