@@ -1,12 +1,16 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { downloadTextFile } from '../../utils/downloadText'
 import MinifierTool from './MinifierTool'
 import ToastContainer from '../ToastContainer'
 import { ToastProvider } from '../../context/ToastContext'
 
+vi.mock('../../utils/downloadText', () => ({ downloadTextFile: vi.fn(() => true) }))
+
 const renderTool = () => render(<ToastProvider><MinifierTool /><ToastContainer /></ToastProvider>)
 
 beforeEach(() => {
+  vi.clearAllMocks()
   Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
 })
 
@@ -141,6 +145,54 @@ describe('MinifierTool', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Original JS Code' }), { target: { value: input } })
     fireEvent.click(screen.getByRole('button', { name: 'Minify Code' }))
     expect(screen.getByRole('textbox', { name: 'Minified Result' })).toHaveValue(output)
+  })
+
+  it.each([
+    ['HTML', '<p> <!-- note -->hi</p>', 'CSS', 'a { color: red; }', 'a{color:red;}'],
+    ['CSS', 'a { color: red; }', 'JS', 'const x = 1 + 2;', 'const x=1+2;'],
+    ['JS', 'const x = 1 + 2;', 'HTML', '<p><!-- note -->hi</p>', '<p>hi</p>'],
+  ])('invalidates output when switching from %s (%s) to %s', async (from, original, to, input, expected) => {
+    renderTool()
+    const mode = (name) => screen.getByRole('button', { name: name + ' minification mode' })
+    const editor = (name) => screen.getByLabelText('Original ' + name + ' Code')
+    const output = screen.getByLabelText('Minified Result')
+    const minify = screen.getByRole('button', { name: 'Minify Code' })
+    const download = screen.getByRole('button', { name: 'Download' })
+    const copy = screen.getByRole('button', { name: 'Copy Output' })
+
+    fireEvent.click(mode(from))
+    fireEvent.change(editor(from), { target: { value: original } })
+    fireEvent.click(minify)
+    expect(output.value).not.toBe('')
+    fireEvent.click(mode(from))
+    expect(output.value).not.toBe('')
+    fireEvent.click(mode(to))
+    expect(editor(to)).toHaveValue(original)
+    expect(output).toHaveValue('')
+    expect(download).toBeDisabled()
+    fireEvent.click(download)
+    fireEvent.click(copy)
+    expect(downloadTextFile).not.toHaveBeenCalled()
+    expect(navigator.clipboard.writeText).not.toHaveBeenCalled()
+
+    fireEvent.change(editor(to), { target: { value: input } })
+    fireEvent.click(minify)
+    expect(output).toHaveValue(expected)
+    fireEvent.click(download)
+    expect(downloadTextFile).toHaveBeenCalledExactlyOnceWith(expected, 'minified.' + to.toLowerCase())
+    fireEvent.click(copy)
+    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledExactlyOnceWith(expected))
+  })
+
+  it('invalidates a result when the input changes without a mode switch', () => {
+    renderTool()
+    const input = screen.getByLabelText('Original HTML Code')
+    fireEvent.change(input, { target: { value: '<p>Old</p>' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Minify Code' }))
+    expect(screen.getByLabelText('Minified Result')).toHaveValue('<p>Old</p>')
+    fireEvent.change(input, { target: { value: '<p>New</p>' } })
+    expect(screen.getByLabelText('Minified Result')).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Download' })).toBeDisabled()
   })
 
   it('copies and clears output', async () => {

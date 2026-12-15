@@ -122,6 +122,17 @@ export default function MinifierTool() {
   const [type, setType] = useState('html');
   const { addToast } = useToast();
 
+  const changeType = (nextType) => {
+    if (nextType === type) return;
+    setType(nextType);
+    setOutput('');
+  };
+
+  const changeInput = (event) => {
+    setInput(event.target.value);
+    setOutput('');
+  };
+
   const handleMinify = () => {
     if (!input.trim()) { addToast('Please enter some code to minify', 'error'); return; }
     let result = input;
@@ -150,7 +161,7 @@ export default function MinifierTool() {
     <div className={styles.container}>
       <div className={styles.actions} style={{ justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', gap: '1rem' }}>
-          {['html', 'css', 'js'].map(t => <button key={t} onClick={() => setType(t)} aria-label={`${t.toUpperCase()} minification mode`} className={type === t ? styles.btnPrimary : styles.btnSecondary}>{t.toUpperCase()}</button>)}
+          {['html', 'css', 'js'].map(t => <button key={t} onClick={() => changeType(t)} aria-label={`${t.toUpperCase()} minification mode`} className={type === t ? styles.btnPrimary : styles.btnSecondary}>{t.toUpperCase()}</button>)}
         </div>
         <div style={{ display: 'flex', gap: '0.5rem' }}>
           <button onClick={handleClear} className={styles.btnOutline}>Clear</button>
@@ -162,7 +173,7 @@ export default function MinifierTool() {
       <div className={styles.editorGrid}>
         <div className={styles.inputGroup}>
           <label className={styles.label} htmlFor="minifier-input">Original {type.toUpperCase()} Code</label>
-          <textarea id="minifier-input" className={styles.textarea} value={input} onChange={e => setInput(e.target.value)} placeholder={`Paste your ${type.toUpperCase()} here...`} />
+          <textarea id="minifier-input" className={styles.textarea} value={input} onChange={changeInput} placeholder={`Paste your ${type.toUpperCase()} here...`} />
         </div>
         <div className={styles.inputGroup}>
           <label className={styles.label} htmlFor="minifier-output">Minified Result</label>
