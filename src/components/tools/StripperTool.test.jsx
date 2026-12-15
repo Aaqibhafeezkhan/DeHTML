@@ -33,6 +33,10 @@ describe('StripperTool', () => {
     ['textarea', '<textarea>  first &amp; last\n\n    second  </textarea>', '  first & last\n\n    second  '],
     ['nested inline and surrounding blocks', '<p>Before</p><pre><code>  one<br><span>  two</span></code></pre><p>After</p>', 'Before\n  one\n  two\nAfter'],
     ['whitespace-only protected content', '<pre>  \n\n  </pre>', '  \n\n  '],
+    ['nested inline script and style', '<p>Before <span><script>ignored()</script>visible<style>p{color:red}</style></span> after</p>', 'Before visible after'],
+    ['script and style between blocks', '<p>One</p><script>ignored()</script><style>p{color:red}</style><div>Two</div>', 'One\nTwo'],
+    ['script children in preformatted text', '<pre>  left<script>ignored()</script><code>  right</code>  </pre>', '  left  right  '],
+    ['escaped script and style examples', '<textarea>&lt;script&gt;example&lt;/script&gt;</textarea><code>&lt;style&gt;x&lt;/style&gt;</code>', '<script>example</script><style>x</style>'],
     ['ordinary block spacing', '<p>  One </p>\n  <div>Two<br>  Three</div>', 'One\nTwo\nThree'],
     ['empty protected content', '<p>One</p><pre></pre><p>Two</p>', 'One\nTwo'],
   ])('extracts exact plain text for %s', (_, markup, expected) => {
