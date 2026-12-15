@@ -8,7 +8,7 @@ function getRawTextTag(token) {
 }
 
 function getFormatTokens(html) {
-  const pattern = /<!--[\s\S]*?-->|<![^>]*>|<(?:script|style)(?=[\t\n\f\r />])(?:"[^"]*"|'[^']*'|[^"'<>])*>|<\/?[a-z][^>]*>|[^<]+|</gi;
+  const pattern = /<!--[\s\S]*?-->|<![^>]*>|<(?:script|style)(?=[\t\n\f\r />])(?:"[^"]*"|'[^']*'|[^"'<>])*>|<\/?[a-z](?:"[^"]*"|'[^']*'|[^"'<>])*>|[^<]+|</gi;
   const tokens = [];
   let match;
   while ((match = pattern.exec(html))) {
@@ -48,7 +48,7 @@ const FormatterTool = () => {
         continue;
       }
       const closing = token.match(/^<\/([a-zA-Z][\w:-]*)/);
-      const opening = token.match(/^<([a-zA-Z][\w:-]*)\b[^>]*>$/);
+      const opening = token.match(/^<([a-zA-Z][\w:-]*)\b(?:"[^"]*"|'[^']*'|[^"'<>])*>$/);
       const tagName = (closing?.[1] || opening?.[1] || '').toLowerCase();
       if (closing) { depth = Math.max(0, depth - 1); lines.push(' '.repeat(depth * indentWidth) + token); continue; }
       if (opening) {

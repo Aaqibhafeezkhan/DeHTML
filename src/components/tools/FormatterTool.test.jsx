@@ -283,4 +283,35 @@ describe('FormatterTool', () => {
       ].join('\n'),
     )
   })
+
+  it.each([
+    [2, '  '],
+    [4, '    '],
+  ])('preserves greater-than characters in quoted attributes with %i-space indentation', (width, indent) => {
+    renderTool()
+    const input = '<p>Check the reading:</p><input name="systolic" value="120 > 90" placeholder="e.g. 120>90"><p>Then submit.</p><input value=\'a>b\' /><img alt="1 > 0"><div title="a>b"><span>x</span></div>'
+    if (width === 4) fireEvent.click(screen.getByRole('radio', { name: '4 spaces' }))
+
+    const format = screen.getByRole('button', { name: 'Format HTML' })
+    const output = screen.getByLabelText('Formatted HTML:')
+    const expected = [
+      '<p>Check the reading:</p>',
+      '<input name="systolic" value="120 > 90" placeholder="e.g. 120>90">',
+      '<p>Then submit.</p>',
+      "<input value='a>b' />",
+      '<img alt="1 > 0">',
+      '<div title="a>b">',
+      indent + '<span>x</span>',
+      '</div>',
+    ].join('\n')
+
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(format)
+    expect(output).toHaveValue(expected)
+
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: expected } })
+    fireEvent.click(format)
+    expect(output).toHaveValue(expected)
+  })
+
 })
