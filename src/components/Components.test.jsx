@@ -30,16 +30,35 @@ describe('shared components', () => {
     expect(onChange).toHaveBeenCalledWith('b')
   })
 
-  it('renders stats and zero counts for whitespace', () => {
-    const { rerender } = render(<ToastProvider><StatsPanel text={'Hello world\nfrom DeHTML'} /></ToastProvider>)
-    expect(screen.getByText('23')).toBeInTheDocument()
-    expect(screen.getByText('4')).toBeInTheDocument()
-    expect(screen.getByText('2')).toBeInTheDocument()
-    rerender(<ToastProvider><StatsPanel text="   " /></ToastProvider>)
-    expect(screen.getByText('3')).toBeInTheDocument()
-    expect(screen.getAllByText('0').length).toBe(2)
-    rerender(<ToastProvider><StatsPanel text="" /></ToastProvider>)
-    expect(screen.queryByText('Characters')).not.toBeInTheDocument()
+  it.each([
+    ['spaces only', '   ', 3, 0, 1],
+    ['LF only', '\n\n', 2, 0, 3],
+    ['CRLF only', '\r\n\r\n', 4, 0, 3],
+    ['bare CR only', '\r\r', 2, 0, 3],
+    ['ordinary multiline text', 'Hello world\nfrom DeHTML', 23, 4, 2],
+  ])('shows and copies matching statistics for %s', async (_, text, characters, words, lines) => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    try {
+      render(<ToastProvider><StatsPanel text={text} /></ToastProvider>)
+      for (const [label, value] of Object.entries({ Characters: characters, Words: words, Lines: lines })) {
+        expect(screen.getByText(label).previousElementSibling.textContent).toBe(String(value))
+      }
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Copy statistics' })))
+      expect(writeText).toHaveBeenCalledExactlyOnceWith(
+        `Characters: ${characters}\nWords: ${words}\nLines: ${lines}`,
+      )
+    } finally {
+      if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard)
+      else delete navigator.clipboard
+    }
+  })
+
+  it('has no statistics panel for empty text and formats zero counts', () => {
+    render(<ToastProvider><StatsPanel text="" /></ToastProvider>)
+    expect(screen.queryByRole('region', { name: 'HTML statistics' })).not.toBeInTheDocument()
+    expect(formatStatsSummary('')).toBe('Characters: 0\nWords: 0\nLines: 0')
   })
 
   it('counts Unicode code points for supplementary-plane emoji in StatsPanel and summary', () => {

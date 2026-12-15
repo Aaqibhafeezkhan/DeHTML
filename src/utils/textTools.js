@@ -2,7 +2,7 @@ export function getTextStatistics(text = '') {
   const characters = Array.from(text).length;
   const trimmed = text.trim();
   const words = trimmed ? trimmed.split(/\s+/).length : 0;
-  const lines = trimmed ? text.split(/\r\n|\r|\n/).length : 0;
+  const lines = text.length ? text.split(/\r\n|\r|\n/).length : 0;
   return { characters, words, lines };
 }
 
