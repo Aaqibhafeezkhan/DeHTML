@@ -314,4 +314,18 @@ describe('FormatterTool', () => {
     expect(output).toHaveValue(expected)
   })
 
+
+  it.each([
+    ['title, single line', '<html><head><title>Use <b>literal</b> text</title></head></html>', ['<html>', '  <head>', '    <title>Use <b>literal</b> text</title>', '  </head>', '</html>']],
+    ['textarea, single line', '<form><textarea><strong>Keep this markup as text</strong></textarea></form>', ['<form>', '  <textarea><strong>Keep this markup as text</strong></textarea>', '</form>']],
+    ['title, multi-line', '<head><title>Line one\n  <i>two</i>\n</title></head>', ['<head>', '  <title>Line one\n  <i>two</i>\n</title>', '</head>']],
+    ['textarea with attributes and surrounding markup', '<div><label>Bio</label><textarea class="bio" rows="3">  first\n    <span>second</span>  </textarea><p>After</p></div>', ['<div>', '  <label>Bio</label>', '  <textarea class="bio" rows="3">  first\n    <span>second</span>  </textarea>', '  <p>After</p>', '</div>']],
+    ['uppercase RCDATA tags', '<HEAD><TITLE>A <B>b</B></TITLE></HEAD><TEXTAREA>x <I>y</I></TEXTAREA>', ['<HEAD>', '  <TITLE>A <B>b</B></TITLE>', '</HEAD>', '<TEXTAREA>x <I>y</I></TEXTAREA>']],
+    ['markup after a textarea resumes normal formatting', '<div><textarea>a <b>c</b></textarea><section><p>x</p></section></div>', ['<div>', '  <textarea>a <b>c</b></textarea>', '  <section>', '    <p>x</p>', '  </section>', '</div>']],
+  ])('preserves RCDATA text in %s', (_, input, expected) => {
+    renderTool()
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue(expected.join('\n'))
+  })
 })
