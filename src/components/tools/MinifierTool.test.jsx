@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { downloadTextFile } from '../../utils/downloadText'
+import { minifyHtmlSafely } from '../../utils/textTools'
 import MinifierTool from './MinifierTool'
 import ToastContainer from '../ToastContainer'
 import { ToastProvider } from '../../context/ToastContext'
@@ -89,6 +90,10 @@ describe('MinifierTool', () => {
     fireEvent.change(input, { target: { value: '  <div>hello</div>  ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Minify Code' }))
     expect(output).toHaveValue('  <div>hello</div>  ')
+  })
+
+  it('preserves an all-whitespace HTML text fragment', () => {
+    expect(minifyHtmlSafely('   ')).toBe('   ')
   })
 
   it('preserves whitespace in a standalone code element', () => {

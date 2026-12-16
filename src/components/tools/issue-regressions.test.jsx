@@ -31,7 +31,8 @@ describe('issue regression helpers', () => {
     const input = '<main>\n  <p>Hello <strong>there</strong> friend</p>\n</main>';
     const output = minifyHtmlSafely(input);
     expect(output).toBe('<main><p>Hello <strong>there</strong> friend</p></main>');
-    expect(minifyHtmlSafely('  ')).toBe('');
+    expect(minifyHtmlSafely('  ')).toBe('  ');
+    expect(minifyHtmlSafely('   ')).toBe('   ');
     expect(minifyHtmlSafely('<!-- remove --><p> A  B </p>')).toBe('<p> A  B </p>');
   });
 
