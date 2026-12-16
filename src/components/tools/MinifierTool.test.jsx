@@ -52,6 +52,19 @@ describe('MinifierTool', () => {
     expect(screen.getByPlaceholderText('Minified output will appear here...')).toHaveValue('<div><span> hi </span></div>')
   })
 
+  it.each([
+    ['double', `data-fragment="<span> </span>" title='120 > 90'`],
+    ['single', `data-fragment='120 > 90; <div>   </div>'`],
+  ])('preserves %s-quoted HTML attributes without preserving whitespace between elements', (_quote, attributes) => {
+    renderTool()
+    const input = `<section>  <!-- remove -->  <div ${attributes}>content</div>  <div>next</div>  </section>`
+    fireEvent.change(screen.getByPlaceholderText('Paste your HTML here...'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Minify Code' }))
+    expect(screen.getByPlaceholderText('Minified output will appear here...')).toHaveValue(
+      `<section><div ${attributes}>content</div><div>next</div></section>`,
+    )
+  })
+
   it('preserves meaningful whitespace inside pre, code, and textarea elements', () => {
     renderTool()
     const input = '<div>  <pre>\n  <code><span>a</span>   <span>b</span></code>\n</pre>  <textarea>\n  hello\n</textarea>  <pre><span>unclosed</span>   <div>kept</div>  </div>'

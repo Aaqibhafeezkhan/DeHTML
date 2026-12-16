@@ -112,7 +112,9 @@ function tagName(token) {
 }
 
 export function minifyHtmlSafely(input) {
-  const tokens = (input.match(/<!--[\s\S]*?-->|<![^>]*>|<[^>]*>|[^<]+/g) || []).filter(token => !/^<!--/.test(token));
+  // Keep quoted attribute contents inside their opening tag.
+  const pattern = /<!--[\s\S]*?-->|<![^>]*>|<[a-z](?:"[^"]*"|'[^']*'|[^"'<>])*>|<[^>]*>|[^<]+/gi;
+  const tokens = (input.match(pattern) || []).filter(token => !/^<!--/.test(token));
   const preserveStack = [];
 
   return tokens.filter((token, index) => {
