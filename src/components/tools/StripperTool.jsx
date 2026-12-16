@@ -12,7 +12,7 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
   const stripHtml = html => {
     const temp = document.createElement('div');
     temp.innerHTML = html;
-    const blockElements = new Set(['ADDRESS','ARTICLE','ASIDE','BLOCKQUOTE','DIV','DL','DT','DD','FIGURE','FOOTER','H1','H2','H3','H4','H5','H6','HEADER','LI','MAIN','OL','P','PRE','SECTION','TABLE','TR','UL']);
+    const blockElements = new Set(['ADDRESS','ARTICLE','ASIDE','BLOCKQUOTE','DETAILS','DIALOG','DIV','DL','DT','DD','FIELDSET','FIGURE','FOOTER','FORM','H1','H2','H3','H4','H5','H6','HEADER','LI','MAIN','NAV','OL','P','PRE','SECTION','TABLE','TR','UL']);
     const whitespaceSensitive = new Set(['PRE', 'CODE', 'TEXTAREA']);
     const runs = [];
     const append = (text, preserve) => {
