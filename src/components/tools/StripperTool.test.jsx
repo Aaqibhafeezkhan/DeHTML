@@ -37,6 +37,8 @@ describe('StripperTool', () => {
     ['script and style between blocks', '<p>One</p><script>ignored()</script><style>p{color:red}</style><div>Two</div>', 'One\nTwo'],
     ['script children in preformatted text', '<pre>  left<script>ignored()</script><code>  right</code>  </pre>', '  left  right  '],
     ['escaped script and style examples', '<textarea>&lt;script&gt;example&lt;/script&gt;</textarea><code>&lt;style&gt;x&lt;/style&gt;</code>', '<script>example</script><style>x</style>'],
+    ['adjacent navigation and forms', '<nav>Home</nav><nav>About</nav><form>Search</form><form>Subscribe</form>', 'Home\nAbout\nSearch\nSubscribe'],
+    ['inline content inside structural elements', '<fieldset><span>First</span><strong>name</strong></fieldset><details>Read <em>more</em></details><dialog>OK</dialog>', 'Firstname\nRead more\nOK'],
     ['ordinary block spacing', '<p>  One </p>\n  <div>Two<br>  Three</div>', 'One\nTwo\nThree'],
     ['empty protected content', '<p>One</p><pre></pre><p>Two</p>', 'One\nTwo'],
   ])('extracts exact plain text for %s', (_, markup, expected) => {
