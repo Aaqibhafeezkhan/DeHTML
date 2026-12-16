@@ -4,11 +4,11 @@ import { downloadTextFile } from '../../utils/downloadText';
 import styles from './ToolLayout.module.css';
 
 function getRawTextTag(token) {
-  return token.match(/^<(script|style)(?=[\t\n\f\r />])/i)?.[1].toLowerCase();
+  return token.match(/^<(script|style|title|textarea)(?=[\t\n\f\r />])/i)?.[1].toLowerCase();
 }
 
 function getFormatTokens(html) {
-  const pattern = /<!--[\s\S]*?-->|<![^>]*>|<(?:script|style)(?=[\t\n\f\r />])(?:"[^"]*"|'[^']*'|[^"'<>])*>|<\/?[a-z](?:"[^"]*"|'[^']*'|[^"'<>])*>|[^<]+|</gi;
+  const pattern = /<!--[\s\S]*?-->|<![^>]*>|<(?:script|style|title|textarea)(?=[\t\n\f\r />])(?:"[^"]*"|'[^']*'|[^"'<>])*>|<\/?[a-z](?:"[^"]*"|'[^']*'|[^"'<>])*>|[^<]+|</gi;
   const tokens = [];
   let match;
   while ((match = pattern.exec(html))) {
@@ -19,8 +19,9 @@ function getFormatTokens(html) {
       continue;
     }
 
-    // In HTML, a trailing slash does not close script or style.
-    // Do not tokenize or trim JavaScript and CSS as if they were HTML.
+    // In HTML, a trailing slash does not close script, style, title or textarea.
+    // script and style hold raw text, and title and textarea hold RCDATA text, so
+    // tag-looking sequences inside them are content, not markup.
     const closing = new RegExp(`</${tag}[\\t\\n\\f\\r /]*>`, 'gi');
     closing.lastIndex = pattern.lastIndex;
     const end = closing.exec(html) ? closing.lastIndex : html.length;
