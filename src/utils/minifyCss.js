@@ -5,16 +5,36 @@ const quotedStringOrComment = /"(?:\\[\s\S]|[^"\\])*(?:"|\\?$)|'(?:\\[\s\S]|[^'\
 // (".card :hover"), while in a declaration it is only formatting ("color: red").
 function createContext() {
   const blocks = [] // prelude of each open block, e.g. '.card' or '@media screen'
-  let parens = 0
+  const parens = [] // kind of each open parenthesis: 'selector', 'condition' or 'value'
   let prelude = ''
   let declaration = false
   const inDeclarationBlock = () => blocks.length > 0 && (!blocks.at(-1).startsWith('@') || /^@(font-face|page)\b/.test(blocks.at(-1)))
+  const inAtRulePrelude = () => prelude.trim().startsWith('@')
+  // Parentheses hold selectors when opened by a functional pseudo-class in a
+  // selector (":is(", ":not(", ":has(", ":nth-child(2n of S)"), by the
+  // selector() function of @supports, or by @scope. Otherwise they hold an
+  // at-rule condition ("@media (min-width: 600px)") or a declaration value.
+  const parenKind = () => {
+    const outer = parens.at(-1)
+    if (/selector\($/i.test(prelude.trimEnd() + '(') && (outer === 'condition' || (!outer && inAtRulePrelude()))) return 'selector'
+    if (outer) return outer
+    if (inAtRulePrelude()) return /^@scope\b/i.test(prelude.trim()) ? 'selector' : 'condition'
+    if (inDeclarationBlock() && declaration) return 'value'
+    return 'selector'
+  }
   return {
     enter(ch) {
-      if (ch === '(') parens += 1
-      else if (ch === ')') parens = Math.max(0, parens - 1)
-      else if (parens > 0) return
-      else if (ch === '{') {
+      if (ch === '(') {
+        parens.push(parenKind())
+        prelude += ch
+        return
+      }
+      if (ch === ')') {
+        parens.pop()
+        prelude += ch
+        return
+      }
+      if (ch === '{') {
         blocks.push(prelude.trim())
         prelude = ''
         declaration = false
@@ -25,11 +45,11 @@ function createContext() {
       } else if (ch === ';') {
         prelude = ''
         declaration = false
-      } else if (!inDeclarationBlock() && /[\s>+~,]/.test(ch)) prelude += ' '
+      } else if (!inDeclarationBlock() && parens.length === 0 && /[\s>+~,]/.test(ch)) prelude += ' '
       else prelude += ch
     },
     colon(after) {
-      if (parens > 0) return true
+      if (parens.length > 0) return parens.at(-1) !== 'selector'
       // Nested CSS puts selectors inside a rule. A ':' there belongs to a
       // selector when the next block boundary opens a nested block ('{').
       if (/^[^;{}]*\{/.test(after)) return false

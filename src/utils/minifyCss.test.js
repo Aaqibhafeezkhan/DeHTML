@@ -18,4 +18,30 @@ describe('minifyCss', () => {
   ])('keeps %s', (_, input, expected) => {
     expect(minifyCss(input)).toBe(expected)
   })
+  it.each([
+    ['a descendant combinator inside :is()', '.card :is(.foo :hover) {\n  color: red;\n}', '.card :is(.foo :hover){color:red;}'],
+    ['a descendant combinator inside :not()', '.card :not(.foo :focus-visible) { color: red; }', '.card :not(.foo :focus-visible){color:red;}'],
+    ['a descendant combinator inside :has()', '.card :has(.foo :hover) { color: red; }', '.card :has(.foo :hover){color:red;}'],
+    ['a descendant combinator inside :where()', ':where(.foo :hover) { color: red; }', ':where(.foo :hover){color:red;}'],
+    ['nested selector functions', ':is(.a :not(.b :hover)) { color: red }', ':is(.a :not(.b :hover)){color:red}'],
+    ['selector lists inside :is()', ':is(.a :hover, .b :focus) { color: red }', ':is(.a :hover,.b :focus){color:red}'],
+    ['the selector list of :nth-child(... of S)', '.x:nth-child(2n of .a :hover) { color: red }', '.x:nth-child(2n of .a :hover){color:red}'],
+    ['selector functions inside media queries', '@media (min-width: 600px) { .a :is(.b :hover) { c: d } }', '@media (min-width:600px){.a :is(.b :hover){c:d}}'],
+    ['selector functions in nested rules', '.a { color: red; &:is(.b :hover) { c: d } & :not(.e :focus) { f: g } }', '.a{color:red;&:is(.b :hover){c:d}& :not(.e :focus){f:g}}'],
+    ['selectors inside @supports selector()', '@supports selector(:has(.a :hover)) { .b { c: d } }', '@supports selector(:has(.a :hover)){.b{c:d}}'],
+    ['selectors inside @scope', '@scope (.card :hover) to (.footer :focus) { .a { b: c } }', '@scope (.card :hover) to (.footer :focus){.a{b:c}}'],
+  ])('keeps %s', (_, input, expected) => {
+    expect(minifyCss(input)).toBe(expected)
+  })
+
+  it.each([
+    ['media conditions', '@media screen and (min-width: 600px) and (max-width : 900px) { .a { b : c } }', '@media screen and (min-width:600px) and (max-width:900px){.a{b:c}}'],
+    ['supports conditions', '@supports not (display: grid) { .a { b : c } }', '@supports not (display:grid){.a{b:c}}'],
+    ['container conditions', '@container style(color: red) { .a { b : c } }', '@container style(color:red){.a{b:c}}'],
+    ['media conditions nested in rules', '.a { @media (min-width : 600px) { &:hover { b : c } & :is(.d :hover) { e : f } } }', '.a{@media (min-width:600px){&:hover{b:c}& :is(.d :hover){e:f}}}'],
+    ['functions in declaration values', '.a { background: url(a : b); color: var(--x, red); width: calc(100% - 10px) }', '.a{background:url(a:b);color:var(--x,red);width:calc(100% - 10px)}'],
+    ['functions in custom properties', '.a { --x: foo(a : b) }', '.a{--x:foo(a:b)}'],
+  ])('still strips whitespace around colons in %s', (_, input, expected) => {
+    expect(minifyCss(input)).toBe(expected)
+  })
 })
