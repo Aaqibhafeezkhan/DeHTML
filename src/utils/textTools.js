@@ -143,7 +143,7 @@ export function minifyHtmlSafely(input) {
     const after = tokens[next] || '';
     const beforeIsTag = before.startsWith('<');
     const afterIsTag = after.startsWith('<');
-    if (!beforeIsTag && !afterIsTag) return false;
+    if (!beforeIsTag && !afterIsTag) return before !== '' || after !== '';
     if (beforeIsTag && BLOCK_ELEMENTS.has(tagName(before))) return false;
     if (afterIsTag && BLOCK_ELEMENTS.has(tagName(after))) return false;
     return true;

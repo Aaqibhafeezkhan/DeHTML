@@ -73,6 +73,10 @@ describe('MinifierTool', () => {
     fireEvent.change(input, { target: { value: '  Hello <strong>world</strong>  ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Minify Code' }))
     expect(output).toHaveValue('  Hello <strong>world</strong>  ')
+
+    fireEvent.change(input, { target: { value: 'foo<!-- first -->   <!-- second -->bar' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Minify Code' }))
+    expect(output).toHaveValue('foo   bar')
   })
 
   it('preserves whitespace in a standalone code element', () => {
