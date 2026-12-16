@@ -1,0 +1,47 @@
+import { describe, it, expect } from 'vitest'
+import { minifyCss } from './minifyCss'
+
+describe('minifyCss', () => {
+  it.each([
+    ['a descendant combinator before a pseudo-class', '.card :hover {\n  color: red;\n}', '.card :hover{color:red;}'],
+    ['a descendant combinator before a pseudo-element', '.menu :focus-visible {\n  outline: 2px solid currentColor;\n}', '.menu :focus-visible{outline:2px solid currentColor;}'],
+    ['pseudo-classes without a combinator', '.card:hover { color: red; }', '.card:hover{color:red;}'],
+    ['functional pseudo-classes', 'a :nth-child(2n+1) { color: red }', 'a :nth-child(2n+1){color:red}'],
+    ['multiple descendant levels and combinators', 'div > :first-child, ul li :last-child { margin: 0 }', 'div > :first-child,ul li :last-child{margin:0}'],
+    ['selectors inside media queries', '@media (max-width: 600px) { .card :hover { color : red; } }', '@media (max-width:600px){.card :hover{color:red;}}'],
+    ['selectors inside supports rules', '@supports (display: grid) { .a :hover { b: c } }', '@supports (display:grid){.a :hover{b:c}}'],
+    ['page selectors', '@page :first { margin: 1cm; }', '@page :first{margin:1cm;}'],
+    ['declarations in font-face rules', '@font-face { font-family: x; src: url(a.woff); }', '@font-face{font-family:x;src:url(a.woff);}'],
+    ['nested descendant selectors', '.a { &:hover { color: red } & :hover { color: blue } }', '.a{&:hover{color:red}& :hover{color:blue}}'],
+    ['declarations after a comment', '.a { color: red; } /* c: d */ .b :hover { e: f }', '.a{color:red;}.b :hover{e:f}'],
+    ['strings', '.a::before { content: " x :hover "; }', '.a::before{content:" x :hover ";}'],
+  ])('keeps %s', (_, input, expected) => {
+    expect(minifyCss(input)).toBe(expected)
+  })
+  it.each([
+    ['a descendant combinator inside :is()', '.card :is(.foo :hover) {\n  color: red;\n}', '.card :is(.foo :hover){color:red;}'],
+    ['a descendant combinator inside :not()', '.card :not(.foo :focus-visible) { color: red; }', '.card :not(.foo :focus-visible){color:red;}'],
+    ['a descendant combinator inside :has()', '.card :has(.foo :hover) { color: red; }', '.card :has(.foo :hover){color:red;}'],
+    ['a descendant combinator inside :where()', ':where(.foo :hover) { color: red; }', ':where(.foo :hover){color:red;}'],
+    ['nested selector functions', ':is(.a :not(.b :hover)) { color: red }', ':is(.a :not(.b :hover)){color:red}'],
+    ['selector lists inside :is()', ':is(.a :hover, .b :focus) { color: red }', ':is(.a :hover,.b :focus){color:red}'],
+    ['the selector list of :nth-child(... of S)', '.x:nth-child(2n of .a :hover) { color: red }', '.x:nth-child(2n of .a :hover){color:red}'],
+    ['selector functions inside media queries', '@media (min-width: 600px) { .a :is(.b :hover) { c: d } }', '@media (min-width:600px){.a :is(.b :hover){c:d}}'],
+    ['selector functions in nested rules', '.a { color: red; &:is(.b :hover) { c: d } & :not(.e :focus) { f: g } }', '.a{color:red;&:is(.b :hover){c:d}& :not(.e :focus){f:g}}'],
+    ['selectors inside @supports selector()', '@supports selector(:has(.a :hover)) { .b { c: d } }', '@supports selector(:has(.a :hover)){.b{c:d}}'],
+    ['selectors inside @scope', '@scope (.card :hover) to (.footer :focus) { .a { b: c } }', '@scope (.card :hover) to (.footer :focus){.a{b:c}}'],
+  ])('keeps %s', (_, input, expected) => {
+    expect(minifyCss(input)).toBe(expected)
+  })
+
+  it.each([
+    ['media conditions', '@media screen and (min-width: 600px) and (max-width : 900px) { .a { b : c } }', '@media screen and (min-width:600px) and (max-width:900px){.a{b:c}}'],
+    ['supports conditions', '@supports not (display: grid) { .a { b : c } }', '@supports not (display:grid){.a{b:c}}'],
+    ['container conditions', '@container style(color: red) { .a { b : c } }', '@container style(color:red){.a{b:c}}'],
+    ['media conditions nested in rules', '.a { @media (min-width : 600px) { &:hover { b : c } & :is(.d :hover) { e : f } } }', '.a{@media (min-width:600px){&:hover{b:c}& :is(.d :hover){e:f}}}'],
+    ['functions in declaration values', '.a { background: url(a : b); color: var(--x, red); width: calc(100% - 10px) }', '.a{background:url(a:b);color:var(--x,red);width:calc(100% - 10px)}'],
+    ['functions in custom properties', '.a { --x: foo(a : b) }', '.a{--x:foo(a:b)}'],
+  ])('still strips whitespace around colons in %s', (_, input, expected) => {
+    expect(minifyCss(input)).toBe(expected)
+  })
+})
