@@ -143,7 +143,9 @@ export function minifyHtmlSafely(input) {
     while (next < tokens.length && /^\s+$/.test(tokens[next])) next += 1;
     const before = tokens[previous] || '';
     const after = tokens[next] || '';
-    if (!before.startsWith('<') || !after.startsWith('<')) return true;
+    const beforeIsTag = before.startsWith('<');
+    const afterIsTag = after.startsWith('<');
+    if (!beforeIsTag || !afterIsTag) return true;
     return !BLOCK_ELEMENTS.has(tagName(before)) && !BLOCK_ELEMENTS.has(tagName(after));
-  }).join('').trim();
+  }).join('');
 }

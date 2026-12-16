@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { downloadTextFile } from '../../utils/downloadText'
+import { minifyHtmlSafely } from '../../utils/textTools'
 import MinifierTool from './MinifierTool'
 import ToastContainer from '../ToastContainer'
 import { ToastProvider } from '../../context/ToastContext'
@@ -73,6 +74,39 @@ describe('MinifierTool', () => {
     expect(screen.getByPlaceholderText('Minified output will appear here...')).toHaveValue(
       '<div><pre>\n  <code><span>a</span>   <span>b</span></code>\n</pre><textarea>\n  hello\n</textarea><pre><span>unclosed</span>   <div>kept</div>  </div>',
     )
+  })
+
+  it('preserves leading and trailing whitespace in text nodes', () => {
+    renderTool()
+    const input = screen.getByPlaceholderText('Paste your HTML here...')
+    const output = screen.getByPlaceholderText('Minified output will appear here...')
+    fireEvent.change(input, { target: { value: '  Keep this spacing  ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Minify Code' }))
+    expect(output).toHaveValue('  Keep this spacing  ')
+
+    fireEvent.change(input, { target: { value: '  Hello <strong>world</strong>  ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Minify Code' }))
+    expect(output).toHaveValue('  Hello <strong>world</strong>  ')
+
+    fireEvent.change(input, { target: { value: 'foo<!-- first -->   <!-- second -->bar' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Minify Code' }))
+    expect(output).toHaveValue('foo   bar')
+
+    fireEvent.change(input, { target: { value: '<div>  hello</div>' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Minify Code' }))
+    expect(output).toHaveValue('<div>  hello</div>')
+
+    fireEvent.change(input, { target: { value: '<div>hello  </div>' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Minify Code' }))
+    expect(output).toHaveValue('<div>hello  </div>')
+
+    fireEvent.change(input, { target: { value: '  <div>hello</div>  ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Minify Code' }))
+    expect(output).toHaveValue('  <div>hello</div>  ')
+  })
+
+  it('preserves an all-whitespace HTML text fragment', () => {
+    expect(minifyHtmlSafely('   ')).toBe('   ')
   })
 
   it('preserves whitespace in a standalone code element', () => {
