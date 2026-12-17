@@ -1,5 +1,5 @@
 import { render, screen, fireEvent } from '@testing-library/react'
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import DiffTool from './DiffTool'
 import ToastContainer from '../ToastContainer'
 import { ToastProvider } from '../../context/ToastContext'
@@ -70,6 +70,47 @@ describe('DiffTool', () => {
       expect(screen.getByRole('button', { name: 'Download Diff' })).toBeDisabled()
       unmount()
     })
+  })
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('copies exactly the downloaded output and reports success', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    renderTool()
+    fireEvent.change(screen.getByLabelText('Original Text:'), { target: { value: 'same\nold' } })
+    fireEvent.change(screen.getByLabelText('Modified Text:'), { target: { value: 'same\nnew\n' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Diff' }))
+    expect(await screen.findByText('Comparison copied to clipboard!')).toBeInTheDocument()
+    const formatted = '  same\n- old\n+ new\n[Final newline added]'
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(formatted)
+    fireEvent.click(screen.getByRole('button', { name: 'Download Diff' }))
+    expect(downloadTextFile).toHaveBeenLastCalledWith(formatted, 'comparison.diff.txt')
+  })
+
+  it('disables copying before comparison, for empty results, and after edits', () => {
+    renderTool()
+    const copy = screen.getByRole('button', { name: 'Copy Diff' })
+    const compare = screen.getByRole('button', { name: 'Compare Texts' })
+    expect(copy).toBeDisabled()
+    fireEvent.click(compare)
+    expect(copy).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Original Text:'), { target: { value: 'old' } })
+    fireEvent.click(compare)
+    expect(copy).toBeEnabled()
+    fireEvent.change(screen.getByLabelText('Modified Text:'), { target: { value: 'new' } })
+    expect(copy).toBeDisabled()
+  })
+
+  it('reports clipboard rejection without claiming success', async () => {
+    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } })
+    renderTool()
+    fireEvent.change(screen.getByLabelText('Modified Text:'), { target: { value: 'new' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Diff' }))
+    expect(await screen.findByText('Failed to copy to clipboard.')).toBeInTheDocument()
+    expect(screen.queryByText('Comparison copied to clipboard!')).not.toBeInTheDocument()
   })
 
   it('clears the comparison', () => {

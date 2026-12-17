@@ -53,7 +53,7 @@ Spaces, tabs, and line breaks can be processed on their own. When pasting into t
 
 ### Compare text
 
-The Diff Viewer aligns matching lines in the original and modified inputs. It prefixes unchanged lines with two spaces, removed lines with `-`, and added lines with `+`. A bracketed final newline marker appears in the result and the download when an ending line break is added or removed. Both the Diff Viewer and the Lines statistic recognize CRLF, CR, LF, and the Unicode line and paragraph separators (U+2028 and U+2029).
+The Diff Viewer aligns matching lines in the original and modified inputs. It prefixes unchanged lines with two spaces, removed lines with `-`, and added lines with `+`. Use **Copy Diff** or **Download Diff** to get the same formatted result. A bracketed final newline marker appears when an ending line break is added or removed. Both the Diff Viewer and the Lines statistic recognize CRLF, CR, LF, and the Unicode line and paragraph separators (U+2028 and U+2029).
 
 Original:
 
