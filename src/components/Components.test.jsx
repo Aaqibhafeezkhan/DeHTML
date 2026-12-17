@@ -35,6 +35,9 @@ describe('shared components', () => {
     ['LF only', '\n\n', 2, 0, 3],
     ['CRLF only', '\r\n\r\n', 4, 0, 3],
     ['bare CR only', '\r\r', 2, 0, 3],
+    ['Unicode line separator', 'A\u2028B', 3, 2, 2],
+    ['Unicode paragraph separator', 'A\u2029B', 3, 2, 2],
+    ['mixed separators with a trailing break', 'A\r\nB\rC\nD\u2028E\u2029F\u2028', 13, 6, 7],
     ['ordinary multiline text', 'Hello world\nfrom DeHTML', 23, 4, 2],
   ])('shows and copies matching statistics for %s', async (_, text, characters, words, lines) => {
     const writeText = vi.fn().mockResolvedValue(undefined)

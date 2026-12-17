@@ -6,6 +6,19 @@ const added = text => ({ type: 'added', text });
 const removed = text => ({ type: 'removed', text });
 
 describe('line diff alignment', () => {
+  it.each(['\r\n', '\r', '\n', '\u2028', '\u2029'])('aligns lines separated by %j', separator => {
+    const before = ['start', 'old', 'end'].join(separator);
+    const after = ['start', 'new', 'end'].join(separator);
+    expect(computeTextDiff(before, after)).toEqual([
+      equal('start'), removed('old'), added('new'), equal('end'),
+    ]);
+  });
+
+  it('preserves blank lines and line contents across mixed separators', () => {
+    expect(computeTextDiff('head\r\n  keep\r\u2028old\nlast\u2029', 'head\u2028  keep\n\nnew\r\nlast\u2028'))
+      .toEqual([equal('head'), equal('  keep'), equal(''), removed('old'), added('new'), equal('last')]);
+  });
+
   it('keeps repeated blocks aligned after multiple adjacent insertions', () => {
     expect(computeTextDiff(
       'start\nrepeat\nkeep\nrepeat\nend',
@@ -55,6 +68,9 @@ describe('final newline changes', () => {
   it.each([
     ['hello', 'hello\n', 'Final newline added'],
     ['hello\r\n', 'hello', 'Final newline removed'],
+    ['hello\r', 'hello', 'Final newline removed'],
+    ['hello', 'hello\u2028', 'Final newline added'],
+    ['hello\u2029', 'hello', 'Final newline removed'],
   ])('reports the final newline separately for %j and %j', (before, after, text) => {
     expect(computeTextDiff(before, after)).toEqual([equal('hello'), { type: 'eof', text }]);
   });
@@ -66,6 +82,7 @@ describe('final newline changes', () => {
 
   it('keeps real trailing blank lines in the diff', () => {
     expect(computeTextDiff('hello\n', 'hello\n\n')).toEqual([equal('hello'), added('')]);
+    expect(computeTextDiff('hello\u2028', 'hello\u2028\u2029')).toEqual([equal('hello'), added('')]);
   });
 
   it('continues to ignore horizontal whitespace when requested', () => {
