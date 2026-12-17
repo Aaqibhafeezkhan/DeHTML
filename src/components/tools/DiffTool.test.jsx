@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import DiffTool from './DiffTool'
 import ToastContainer from '../ToastContainer'
@@ -41,6 +41,28 @@ describe('DiffTool', () => {
     expect(screen.getByText('end')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Download Diff' }))
     expect(downloadTextFile).toHaveBeenCalledWith('  same\n- old\n+ new\n  end', 'comparison.diff.txt')
+  })
+
+  it('ignores Unicode whitespace on request and copies the original text', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    renderTool()
+    const original = 'A\u00a0\u2003B'
+    fireEvent.change(screen.getByLabelText('Original Text:'), { target: { value: original } })
+    fireEvent.change(screen.getByLabelText('Modified Text:'), { target: { value: 'A B' } })
+    const compare = screen.getByRole('button', { name: 'Compare Texts' })
+    fireEvent.click(compare)
+    fireEvent.click(screen.getByRole('button', { name: 'Download Diff' }))
+    expect(downloadTextFile).toHaveBeenLastCalledWith(`- ${original}\n+ A B`, 'comparison.diff.txt')
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Ignore whitespace differences' }))
+    fireEvent.click(compare)
+    const output = screen.getByRole('region', { name: 'Difference Output:' })
+    const line = within(output).getByText('A B', { exact: true })
+    expect(line.textContent).toBe(`  ${original}`)
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Diff' }))
+    await screen.findByText('Comparison copied to clipboard!')
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(`  ${original}`)
   })
 
   it('shows a separate marker for a final newline change', () => {

@@ -25,7 +25,7 @@ function getLines(value) {
 }
 
 function normalizeLine(line, ignoreWhitespace) {
-  return ignoreWhitespace ? line.replace(/[ \t]+/g, ' ').trim() : line;
+  return ignoreWhitespace ? line.replace(/\p{White_Space}+/gu, ' ').trim() : line;
 }
 
 const MAX_DIFF_CELLS = 1_000_000;
