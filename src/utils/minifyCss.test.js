@@ -2,6 +2,32 @@ import { describe, it, expect } from 'vitest'
 import { minifyCss } from './minifyCss'
 
 describe('minifyCss', () => {
+  it('keeps exact license comments before, within and after the stylesheet', () => {
+    const start = '/*!  Copyright Example\n * MIT: A { B }\n */'
+    const middle = '/*! SPDX-License-Identifier: MIT */'
+    const end = '/*!  End license notice  */'
+    const input = `${start} /* remove */ .a { color: red; ${middle} margin: 0; } /* remove too */ ${end}`
+    const result = minifyCss(input)
+    expect(result).toContain(start)
+    expect(result).toContain(middle)
+    expect(result).toContain(end)
+    expect(result).not.toContain('remove')
+    expect(result.indexOf(start)).toBe(0)
+    expect(result.indexOf(middle)).toBeGreaterThan(result.indexOf('color:red'))
+    expect(result.indexOf(middle)).toBeLessThan(result.indexOf('margin:0'))
+    expect(result.endsWith(end)).toBe(true)
+  })
+
+  it('does not treat comment-like text inside quoted values as CSS comments', () => {
+    const quoted = `content: "not /* a comment */ or /*! a license */"`
+    expect(minifyCss(`.a { ${quoted}; /* drop */ }`)).toBe('.a{content:"not /* a comment */ or /*! a license */";}')
+  })
+
+  it('does not let a retained comment hide the boundary of a nested selector', () => {
+    const input = '.a { & :/*! { ignored } */hover { color: red } }'
+    expect(minifyCss(input)).toBe('.a{& :/*! { ignored } */hover{color:red}}')
+  })
+
   it.each([
     ['a descendant combinator before a pseudo-class', '.card :hover {\n  color: red;\n}', '.card :hover{color:red;}'],
     ['a descendant combinator before a pseudo-element', '.menu :focus-visible {\n  outline: 2px solid currentColor;\n}', '.menu :focus-visible{outline:2px solid currentColor;}'],

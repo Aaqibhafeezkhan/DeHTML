@@ -62,13 +62,13 @@ function createContext() {
   }
 }
 
-function compactFormatting(css, context) {
+function compactFormatting(css, context, nextBoundary = '') {
   const text = css.replace(/\s+/g, ' ')
   let output = ''
   for (let i = 0; i < text.length; i += 1) {
     const ch = text[i]
     if (ch === ':') {
-      if (context.colon(text.slice(i + 1))) {
+      if (context.colon(text.slice(i + 1) + nextBoundary)) {
         output = output.replace(/ $/, '')
         output += ':'
         while (text[i + 1] === ' ') i += 1
@@ -95,16 +95,42 @@ export function minifyCss(css) {
   let outside = ''
   let cursor = 0
   const context = createContext()
+  const licenseChunks = []
+
+  function flush(text) {
+    // A retained comment is opaque to CSS context. Look across it for the
+    // next delimiter so formatting before it still knows a nested selector
+    // from a declaration. Stop at the next quoted token as before.
+    let nextBoundary = text.match(/[;{}]/)?.[0] ?? ''
+    for (let i = licenseChunks.length - 1; i >= 0; i -= 1) {
+      const chunk = licenseChunks[i]
+      chunk.nextBoundary = nextBoundary
+      nextBoundary = chunk.text.match(/[;{}]/)?.[0] ?? nextBoundary
+    }
+    for (const chunk of licenseChunks) {
+      output += compactFormatting(chunk.text, context, chunk.nextBoundary) + chunk.token
+    }
+    licenseChunks.length = 0
+    return compactFormatting(text, context)
+  }
 
   for (const { 0: token, index } of css.matchAll(quotedStringOrComment)) {
     outside += css.slice(cursor, index)
     cursor = index + token.length
-    if (token.startsWith('/*')) continue
+    if (token.startsWith('/*')) {
+      if (token.startsWith('/*!')) {
+        licenseChunks.push({ text: outside, token })
+        outside = ''
+      }
+      continue
+    }
 
-    output += compactFormatting(outside, context) + token
+    const beforeToken = flush(outside)
+    output += beforeToken + token
     outside = ''
   }
 
   // Trim only outside formatting; an unfinished string can end in spaces.
-  return (output + compactFormatting(outside + css.slice(cursor), context).trimEnd()).trimStart()
+  const tail = flush(outside + css.slice(cursor))
+  return (output + tail.trimEnd()).trimStart()
 }
