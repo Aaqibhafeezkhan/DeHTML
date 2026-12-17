@@ -31,6 +31,70 @@ function getFormatTokens(html) {
   return tokens;
 }
 
+const voidElements = new Set(['area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr']);
+const inlineElements = new Set([
+  'a','abbr','b','bdi','bdo','cite','code','data','del','dfn','em','i','ins','kbd',
+  'label','mark','q','rp','rt','ruby','s','samp','small','span','strong','sub','sup',
+  'time','u','var',
+]);
+const preformattedElements = new Set(['pre', 'listing']);
+const getClosingTag = token => token.match(/^<\/([a-zA-Z][\w:-]*)/)?.[1].toLowerCase();
+const getOpeningTag = token => token.match(/^<([a-zA-Z][\w:-]*)\b(?:"[^"]*"|'[^']*'|[^"'<>])*>$/)?.[1].toLowerCase();
+const isVoidTag = (tag, token) => voidElements.has(tag) || /\/\s*>$/.test(token);
+
+// Find complete text-bearing spans before adding indentation. Joining the original
+// tokens in those spans preserves separators and spaces without reserializing HTML.
+function getPreservedSpans(tokens) {
+  const spans = new Map();
+  const makeFrame = (tag, start) => ({ tag, start, runStart: null, hasText: false, inlineCount: 0, hasStructuralChild: false });
+  const root = makeFrame(null, -1);
+  const stack = [root];
+  const endRun = frame => { frame.runStart = null; };
+  const addStructuralChild = frame => {
+    frame.hasStructuralChild = true;
+    endRun(frame);
+  };
+  const addChild = (frame, tag, start, end) => {
+    if (inlineElements.has(tag)) {
+      frame.inlineCount += 1;
+      frame.runStart ??= start;
+      spans.set(frame.runStart, end);
+    } else addStructuralChild(frame);
+  };
+
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    const frame = stack.at(-1);
+    if (getRawTextTag(token)) {
+      addStructuralChild(frame);
+      continue;
+    }
+    const closing = getClosingTag(token);
+    const opening = getOpeningTag(token);
+    if (closing) {
+      if (frame.tag !== closing) {
+        endRun(frame);
+        continue;
+      }
+      stack.pop();
+      const inlineOnly = frame.inlineCount > 1 && !frame.hasStructuralChild;
+      if (frame.hasText || inlineOnly || preformattedElements.has(closing)) spans.set(frame.start, index);
+      addChild(stack.at(-1), closing, frame.start, index);
+    } else if (opening) {
+      if (isVoidTag(opening, token)) addStructuralChild(frame);
+      else stack.push(makeFrame(opening, index));
+    } else if (!/^<!/.test(token) && /[^\t\n\f\r ]/.test(token)) {
+      frame.hasText = true;
+      endRun(frame);
+    }
+  }
+  if (root.hasText) spans.set(0, tokens.length - 1);
+  for (const frame of stack.slice(1)) {
+    if (preformattedElements.has(frame.tag)) spans.set(frame.start, tokens.length - 1);
+  }
+  return spans;
+}
+
 const FormatterTool = () => {
   const { addToast } = useToast();
   const [input, setInput] = useState('');
@@ -38,26 +102,30 @@ const FormatterTool = () => {
   const [indentWidth, setIndentWidth] = useState(2);
 
   const formatHtml = html => {
-    const voidElements = new Set(['area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr']);
     const tokens = getFormatTokens(html);
+    const preserved = getPreservedSpans(tokens);
     const lines = [];
     let depth = 0;
     for (let index = 0; index < tokens.length; index += 1) {
       const token = tokens[index];
+      const end = preserved.get(index);
+      if (end !== undefined) {
+        lines.push(' '.repeat(depth * indentWidth) + tokens.slice(index, end + 1).join(''));
+        index = end;
+        continue;
+      }
       if (getRawTextTag(token)) {
         lines.push(' '.repeat(depth * indentWidth) + token);
         continue;
       }
-      const closing = token.match(/^<\/([a-zA-Z][\w:-]*)/);
-      const opening = token.match(/^<([a-zA-Z][\w:-]*)\b(?:"[^"]*"|'[^']*'|[^"'<>])*>$/);
-      const tagName = (closing?.[1] || opening?.[1] || '').toLowerCase();
+      const closing = getClosingTag(token);
+      const opening = getOpeningTag(token);
       if (closing) { depth = Math.max(0, depth - 1); lines.push(' '.repeat(depth * indentWidth) + token); continue; }
       if (opening) {
-        const selfClosing = /\/\s*>$/.test(token);
-        const isVoid = voidElements.has(tagName) || selfClosing;
+        const isVoid = isVoidTag(opening, token);
         const nextText = tokens[index + 1];
         const nextClosing = tokens[index + 2];
-        const closesInline = !isVoid && nextText && !nextText.trim().startsWith('<') && nextClosing && nextClosing.toLowerCase().startsWith('</' + tagName);
+        const closesInline = !isVoid && nextText && !nextText.trim().startsWith('<') && nextClosing && getClosingTag(nextClosing) === opening;
         if (closesInline) { lines.push(' '.repeat(depth * indentWidth) + token + nextText + nextClosing); index += 2; }
         else { lines.push(' '.repeat(depth * indentWidth) + token); if (!isVoid) depth += 1; }
         continue;

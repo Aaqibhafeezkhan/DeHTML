@@ -87,7 +87,7 @@ Input:
 <div><p>Hello</p><img src="example.png"></div>
 ```
 
-The Formatter uses two spaces per level by default. Select **4 spaces** before formatting to use a wider indent. The content inside script and style elements is left unchanged. Its output is a readability aid, not a standards-compliant HTML parser or formatter.
+The Formatter uses two spaces per level by default. Select **4 spaces** before formatting to use a wider indent. The formatter preserves spacing in inline text and adjacent inline elements and leaves the contents of preformatted, script, and style elements unchanged. Structural markup is still indented; the formatter does not inspect page CSS. Its output is a readability aid, not a standards-compliant HTML parser or formatter.
 
 ### Minify code
 
