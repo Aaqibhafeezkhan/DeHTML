@@ -91,15 +91,16 @@ The Formatter uses two spaces per level by default. Select **4 spaces** before f
 
 ### Minify code
 
-The Minifier offers separate HTML, CSS, and JavaScript modes. Switching modes keeps your input, but you need to minify again before copying or downloading a result. Editing the input also clears the previous result. JavaScript mode preserves string, template text, and regular-expression contents while removing comments and compacting whitespace where possible. For example, in HTML mode, comments are removed and whitespace is collapsed:
+The Minifier offers separate HTML, CSS, and JavaScript modes. Switching modes keeps your input, but you need to minify again before copying or downloading a result. Editing the input also clears the previous result. JavaScript mode preserves string, template text, and regular-expression contents while removing comments and compacting whitespace where possible. In HTML mode, comments and some formatting whitespace are removed. The space between the inline elements below is preserved:
 
 ```html
-<!-- greeting -->
-<div>  <span>Hello</span> </div>
+<!-- greeting --><div>
+  <span>Hello</span> <strong>world</strong>
+</div>
 ```
 
 ```html
-<div><span>Hello</span></div>
+<div><span>Hello</span> <strong>world</strong></div>
 ```
 
 In CSS mode, the minifier compacts formatting outside quoted values and leaves their contents unchanged, including spaces and escapes in `content` or quoted `url(...)` values. Ordinary CSS comments are removed; license comments starting with `/*!` are kept verbatim.
@@ -124,7 +125,7 @@ The Previewer updates an iframe as you edit the input. For example, you can past
 - **HTML parsing:** Strip Tags and Encode / Decode use the browser's DOM APIs. Their output follows browser parsing and text extraction behavior; they are not HTML validators.
 - **Formatting:** The Formatter uses lightweight tag-based indentation. It does not implement the full HTML parsing specification, so complex or malformed markup may not be formatted as expected.
 - **Diffing:** The Diff Viewer aligns matching lines around edits. For very large changed sections it uses a faster look-ahead that can show extra changes. It does not interpret syntax or mark moves separately.
-- **Minification:** HTML mode removes comments and whitespace only between block elements; it retains inline spaces and text-node whitespace. CSS and JavaScript modes remain lightweight text transformations and are not production-grade syntax-aware minifiers. Review output before use.
+- **Minification:** HTML mode removes comments and drops whitespace-only gaps between tags when at least one is a recognized block element. It preserves gaps between inline tags, text containing non-whitespace characters, and whitespace within `<pre>`, `<code>`, and `<textarea>`. CSS and JavaScript modes remain lightweight text transformations and are not production-grade syntax-aware minifiers. Review output before use.
 - **Preview security:** Previewed markup is not sanitized. Scripts in the input execute inside an iframe with the `allow-scripts` sandbox permission. The sandbox does not grant same-origin access, but this tool is not a security boundary for untrusted content or a general-purpose HTML sanitizer. Only preview content you trust.
 - **No validation guarantees:** A successful transformation does not mean the input is valid, accessible, secure, or production-ready.
 
