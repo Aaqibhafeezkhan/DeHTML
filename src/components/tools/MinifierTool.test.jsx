@@ -66,6 +66,36 @@ describe('MinifierTool', () => {
     )
   })
 
+  it('preserves script and style contents as raw text when minifying html', () => {
+    renderTool()
+    const input = '<DIV>  <!-- x --> <SCRIPT type="text/javascript">const markup = "<div> </div>"; const comment = "<!-- keep -->";</SCRIPT>  <style data-x="1">.example::after { content: "<div> </div> <!-- keep -->"; }</style>  </DIV>'
+    fireEvent.change(screen.getByPlaceholderText('Paste your HTML here...'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Minify Code' }))
+    expect(screen.getByPlaceholderText('Minified output will appear here...')).toHaveValue(
+      '<DIV><SCRIPT type="text/javascript">const markup = "<div> </div>"; const comment = "<!-- keep -->";</SCRIPT>  <style data-x="1">.example::after { content: "<div> </div> <!-- keep -->"; }</style></DIV>',
+    )
+  })
+
+  it('does not treat script-loader or style-panel custom elements as raw text', () => {
+    renderTool()
+    const input = '<section>  <script-loader>  <!-- remove -->  <div>one</div>  </script-loader>  <style-panel>  <!-- remove -->  <div>two</div>  </style-panel>  </section>'
+    fireEvent.change(screen.getByPlaceholderText('Paste your HTML here...'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Minify Code' }))
+    expect(screen.getByPlaceholderText('Minified output will appear here...')).toHaveValue(
+      '<section><script-loader><div>one</div></script-loader>  <style-panel><div>two</div></style-panel></section>',
+    )
+  })
+
+  it('keeps a double-escaped script region opaque when minifying html', () => {
+    renderTool()
+    const input = '<div>  <script><!-- <script> const a = 1; </script> const comment = "<!-- keep -->"; </script>  <span>after</span>  </div>'
+    fireEvent.change(screen.getByPlaceholderText('Paste your HTML here...'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Minify Code' }))
+    expect(screen.getByPlaceholderText('Minified output will appear here...')).toHaveValue(
+      '<div><script><!-- <script> const a = 1; </script> const comment = "<!-- keep -->"; </script>  <span>after</span></div>',
+    )
+  })
+
   it('preserves meaningful whitespace inside pre, code, and textarea elements', () => {
     renderTool()
     const input = '<div>  <pre>\n  <code><span>a</span>   <span>b</span></code>\n</pre>  <textarea>\n  hello\n</textarea>  <pre><span>unclosed</span>   <div>kept</div>  </div>'

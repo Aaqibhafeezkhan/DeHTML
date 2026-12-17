@@ -114,8 +114,14 @@ function tagName(token) {
 }
 
 export function minifyHtmlSafely(input) {
-  // Keep quoted attribute contents inside their opening tag.
-  const pattern = /<!--[\s\S]*?-->|<![^>]*>|<[a-z](?:"[^"]*"|'[^']*'|[^"'<>])*>|<[^>]*>|[^<]+/gi;
+  // Keep quoted attribute contents inside their opening tag, and keep script
+  // and style contents opaque as raw text. A script/style opener must be
+  // followed by whitespace, '/', or '>' so custom elements such as
+  // <script-loader> are not mistaken for raw-text elements. Inside a script,
+  // a double-escaped region (<!-- ... <script> ... </script>) does not end
+  // the element; only a later </script> does, so comment-looking script text
+  // after the inner </script> stays inside the script token.
+  const pattern = /<!--[\s\S]*?-->|<script(?=[\s/>])(?:"[^"]*"|'[^']*'|[^"'<>])*>(?:(?:<!--(?:(?!-->|<\/script(?=[\s/>])|<script(?=[\s/>]))[\s\S])*?<script(?=[\s/>])(?:"[^"]*"|'[^']*'|[^"'<>])*>(?:(?!<\/script(?=[\s/>]))[\s\S])*?<\/script(?=[\s/>])(?:"[^"]*"|'[^']*'|[^"'<>])*>(?:(?:(?!-->|<\/script(?=[\s/>])|<script(?=[\s/>]))[\s\S])*?<script(?=[\s/>])(?:"[^"]*"|'[^']*'|[^"'<>])*>(?:(?!<\/script(?=[\s/>]))[\s\S])*?<\/script(?=[\s/>])(?:"[^"]*"|'[^']*'|[^"'<>])*>)*|(?!<\/script(?=[\s/>]))[\s\S])*?<\/script(?=[\s/>])(?:"[^"]*"|'[^']*'|[^"'<>])*>|[\s\S]*$)|<style(?=[\s/>])(?:"[^"]*"|'[^']*'|[^"'<>])*>(?:[\s\S]*?<\/style(?=[\s/>])(?:"[^"]*"|'[^']*'|[^"'<>])*>|[\s\S]*$)|<![^>]*>|<[a-z](?:"[^"]*"|'[^']*'|[^"'<>])*>|<[^>]*>|[^<]+/gi;
   const tokens = (input.match(pattern) || []).filter(token => !/^<!--/.test(token));
   const preserveStack = [];
 
