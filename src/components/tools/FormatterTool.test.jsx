@@ -192,6 +192,28 @@ describe('FormatterTool', () => {
     expect(output).toContain('<script>')
   })
 
+  it.each([
+    ['adjacent inline elements', '<span>Hello</span><span>world</span>'],
+    ['space attached to inline text', '<span> Hello </span><span>world </span>'],
+    ['a whitespace-only separator', '<div><span>Hello</span> <strong>world</strong></div>'],
+    ['mixed content around nested inline elements', '<p> Hello <em><strong>kind</strong> world</em>! </p>'],
+    ['multiline preformatted content', '<pre>  first\n\n    <b>second</b>  \n</pre>'],
+  ])('keeps text and spacing in %s', (_, fragment) => {
+    renderTool()
+    const input = `<main><section><h2>Before</h2></section>${fragment}<footer><p>After</p></footer></main>`
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    const output = screen.getByLabelText('Formatted HTML:').value
+    expect(output).toContain(fragment)
+    expect(output).toContain('<section>\n    <h2>Before</h2>\n  </section>')
+    expect(output).toContain('<footer>\n    <p>After</p>\n  </footer>')
+    const parse = (html) => new DOMParser().parseFromString(html, 'text/html')
+    const insideText = (html) => [...parse(html).querySelector('main').childNodes]
+      .filter(node => node.nodeType !== 3 || node.textContent.trim())
+      .map(node => node.textContent)
+    expect(insideText(output).slice(1, -1)).toEqual(insideText(input).slice(1, -1))
+  })
+
   it('copies output and resets state', async () => {
     renderTool()
     fireEvent.change(screen.getByPlaceholderText('Paste your unformatted HTML here...'), { target: { value: '<p>Hello</p>' } })
