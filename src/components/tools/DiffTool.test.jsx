@@ -30,6 +30,19 @@ describe('DiffTool', () => {
     expect(screen.getByText('+ extra')).toBeInTheDocument()
   })
 
+  it('compares and downloads text split by Unicode line and paragraph separators', () => {
+    renderTool()
+    fireEvent.change(screen.getByLabelText('Original Text:'), { target: { value: 'same\u2028old\u2029end' } })
+    fireEvent.change(screen.getByLabelText('Modified Text:'), { target: { value: 'same\nnew\u2029end' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
+    expect(screen.getByText('same')).toBeInTheDocument()
+    expect(screen.getByText('- old')).toBeInTheDocument()
+    expect(screen.getByText('+ new')).toBeInTheDocument()
+    expect(screen.getByText('end')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Download Diff' }))
+    expect(downloadTextFile).toHaveBeenCalledWith('  same\n- old\n+ new\n  end', 'comparison.diff.txt')
+  })
+
   it('shows a separate marker for a final newline change', () => {
     renderTool()
     fireEvent.change(screen.getByLabelText('Original Text:'), { target: { value: 'hello' } })

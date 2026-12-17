@@ -1,8 +1,10 @@
+const LINE_BREAK = /\r\n|[\r\n\u2028\u2029]/;
+
 export function getTextStatistics(text = '') {
   const characters = Array.from(text).length;
   const trimmed = text.trim();
   const words = trimmed ? trimmed.split(/\s+/).length : 0;
-  const lines = text.length ? text.split(/\r\n|\r|\n/).length : 0;
+  const lines = text.length ? text.split(LINE_BREAK).length : 0;
   return { characters, words, lines };
 }
 
@@ -12,12 +14,12 @@ export function formatStatsSummary(text = '') {
 }
 
 function hasFinalNewline(value) {
-  return /[\r\n]$/.test(value);
+  return LINE_BREAK.test(value.slice(-1));
 }
 
 function getLines(value) {
   if (value === '') return [];
-  const lines = value.split(/\r\n|\r|\n/);
+  const lines = value.split(LINE_BREAK);
   if (hasFinalNewline(value)) lines.pop();
   return lines;
 }
