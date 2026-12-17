@@ -31,7 +31,7 @@ Output:
 Hello world!
 ```
 
-The Strip Tags tool puts adjacent navigation, form, fieldset, details, and dialog elements on separate lines while keeping inline text together. It preserves indentation and blank lines inside `<pre>`, `<code>`, and `<textarea>` while removing nested markup. The line count includes blank lines and lines containing only whitespace.
+The Strip Tags tool puts adjacent navigation, form, fieldset, details, and dialog elements on separate lines while keeping inline text together. It preserves indentation and blank lines inside `<pre>`, `<code>`, and `<textarea>` while removing nested markup. Non-empty image `alt` text is included in place; images without useful alternative text add nothing. Image URLs and other attributes are not copied to the output. The line count includes blank lines and lines containing only whitespace.
 
 ### Encode and decode entities
 

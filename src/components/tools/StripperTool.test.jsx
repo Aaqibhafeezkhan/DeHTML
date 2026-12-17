@@ -40,6 +40,9 @@ describe('StripperTool', () => {
     ['adjacent navigation and forms', '<nav>Home</nav><nav>About</nav><form>Search</form><form>Subscribe</form>', 'Home\nAbout\nSearch\nSubscribe'],
     ['inline content inside structural elements', '<fieldset><span>First</span><strong>name</strong></fieldset><details>Read <em>more</em></details><dialog>OK</dialog>', 'Firstname\nRead more\nOK'],
     ['ordinary block spacing', '<p>  One </p>\n  <div>Two<br>  Three</div>', 'One\nTwo\nThree'],
+    ['inline image alternative text', '<p>Read the <img src="guide.png" alt="installation &amp; setup guide" title="ignored"> first.</p>', 'Read the installation & setup guide first.'],
+    ['missing, empty, and whitespace-only image alternatives', '<p>Before<img src="one.png"><img src="two.png" alt=""><img src="three.png" alt="  "> after</p>', 'Before after'],
+    ['image alternative inside preformatted text', '<pre>  before <img alt="one  two"><br>  after  </pre>', '  before one  two\n  after  '],
     ['empty protected content', '<p>One</p><pre></pre><p>Two</p>', 'One\nTwo'],
   ])('extracts exact plain text for %s', (_, markup, expected) => {
     render(<TestWrapper initialInput={markup} />)
