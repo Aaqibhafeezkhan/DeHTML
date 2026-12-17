@@ -32,6 +32,11 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
         append('\n', inWhitespaceSensitive);
         return;
       }
+      if (node.nodeName === 'IMG') {
+        const alt = node.getAttribute('alt');
+        if (alt?.trim()) append(alt, inWhitespaceSensitive);
+        return;
+      }
       const block = !inWhitespaceSensitive && blockElements.has(node.nodeName);
       const preserve = inWhitespaceSensitive || whitespaceSensitive.has(node.nodeName);
       if (block) append('\n', false);
