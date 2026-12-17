@@ -350,4 +350,32 @@ describe('FormatterTool', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
     expect(screen.getByLabelText('Formatted HTML:')).toHaveValue(expected.join('\n'))
   })
+
+  it.each([
+    ['a single inline child inside a block', '<p><span>Hello</span></p>'],
+    ['custom and inline control elements', '<p><x-chip>one</x-chip><button>two</button></p>'],
+    ['inline void elements between text', '<p><span>left</span> <img alt="marker"> <x-chip>right</x-chip></p>'],
+    ['a line break between inline elements', '<p><span>before</span><br><span>after</span></p>'],
+  ])('keeps whitespace in %s', (_, fragment) => {
+    renderTool()
+    const input = '<main><section><h2>Before</h2></section>' + fragment + '<footer><p>After</p></footer></main>'
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    const output = screen.getByLabelText('Formatted HTML:').value
+
+    expect(output).toContain(fragment)
+
+    const textNodes = (html) => {
+      const document = new DOMParser().parseFromString(html, 'text/html')
+      const walker = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT)
+      const values = []
+      while (walker.nextNode()) {
+        if (walker.currentNode.textContent.trim()) values.push(walker.currentNode.textContent)
+      }
+      return values
+    }
+
+    expect(textNodes(output)).toEqual(textNodes(input))
+  })
+
 })

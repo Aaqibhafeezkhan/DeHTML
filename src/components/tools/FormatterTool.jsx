@@ -32,21 +32,26 @@ function getFormatTokens(html) {
 }
 
 const voidElements = new Set(['area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr']);
-const inlineElements = new Set([
-  'a','abbr','b','bdi','bdo','cite','code','data','del','dfn','em','i','ins','kbd',
-  'label','mark','q','rp','rt','ruby','s','samp','small','span','strong','sub','sup',
-  'time','u','var',
+const blockElements = new Set([
+  'address','article','aside','blockquote','body','caption','dd','details','dialog','div','dl','dt',
+  'fieldset','figcaption','figure','footer','form','h1','h2','h3','h4','h5','h6','head','header',
+  'hr','html','legend','li','listing','main','menu','nav','ol','p','pre','search','section',
+  'summary','table','tbody','td','tfoot','th','thead','tr','ul',
 ]);
+const inlineVoidElements = new Set(['br','embed','img','input','wbr']);
 const preformattedElements = new Set(['pre', 'listing']);
 const getClosingTag = token => token.match(/^<\/([a-zA-Z][\w:-]*)/)?.[1].toLowerCase();
 const getOpeningTag = token => token.match(/^<([a-zA-Z][\w:-]*)\b(?:"[^"]*"|'[^']*'|[^"'<>])*>$/)?.[1].toLowerCase();
 const isVoidTag = (tag, token) => voidElements.has(tag) || /\/\s*>$/.test(token);
+const isInlineElement = tag => !blockElements.has(tag);
 
-// Find complete text-bearing spans before adding indentation. Joining the original
-// tokens in those spans preserves separators and spaces without reserializing HTML.
+// Preserve text-bearing containers as source spans. Unknown/custom elements and
+// inline void elements participate in inline runs instead of forcing a new line.
 function getPreservedSpans(tokens) {
   const spans = new Map();
-  const makeFrame = (tag, start) => ({ tag, start, runStart: null, hasText: false, inlineCount: 0, hasStructuralChild: false });
+  const makeFrame = (tag, start) => ({
+    tag, start, runStart: null, hasText: false, inlineCount: 0, hasStructuralChild: false,
+  });
   const root = makeFrame(null, -1);
   const stack = [root];
   const endRun = frame => { frame.runStart = null; };
@@ -54,40 +59,52 @@ function getPreservedSpans(tokens) {
     frame.hasStructuralChild = true;
     endRun(frame);
   };
-  const addChild = (frame, tag, start, end) => {
-    if (inlineElements.has(tag)) {
-      frame.inlineCount += 1;
-      frame.runStart ??= start;
-      spans.set(frame.runStart, end);
-    } else addStructuralChild(frame);
+  const addInlineChild = (frame, start, end) => {
+    frame.inlineCount += 1;
+    frame.runStart ??= start;
+    spans.set(frame.runStart, end);
   };
 
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index];
     const frame = stack.at(-1);
+
     if (getRawTextTag(token)) {
       addStructuralChild(frame);
       continue;
     }
+
     const closing = getClosingTag(token);
     const opening = getOpeningTag(token);
+
     if (closing) {
       if (frame.tag !== closing) {
         endRun(frame);
         continue;
       }
+
       stack.pop();
-      const inlineOnly = frame.inlineCount > 1 && !frame.hasStructuralChild;
-      if (frame.hasText || inlineOnly || preformattedElements.has(closing)) spans.set(frame.start, index);
-      addChild(stack.at(-1), closing, frame.start, index);
+      const inlineOnly = frame.inlineCount > 0 && !frame.hasStructuralChild;
+      if (frame.hasText || inlineOnly || preformattedElements.has(closing)) {
+        spans.set(frame.start, index);
+      }
+
+      const parent = stack.at(-1);
+      if (isInlineElement(closing)) addInlineChild(parent, frame.start, index);
+      else addStructuralChild(parent);
     } else if (opening) {
-      if (isVoidTag(opening, token)) addStructuralChild(frame);
-      else stack.push(makeFrame(opening, index));
+      if (isVoidTag(opening, token)) {
+        if (inlineVoidElements.has(opening)) addInlineChild(frame, index, index);
+        else addStructuralChild(frame);
+      } else {
+        stack.push(makeFrame(opening, index));
+      }
     } else if (!/^<!/.test(token) && /[^\t\n\f\r ]/.test(token)) {
       frame.hasText = true;
       endRun(frame);
     }
   }
+
   if (root.hasText) spans.set(0, tokens.length - 1);
   for (const frame of stack.slice(1)) {
     if (preformattedElements.has(frame.tag)) spans.set(frame.start, tokens.length - 1);

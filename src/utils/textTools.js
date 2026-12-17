@@ -113,16 +113,103 @@ function tagName(token) {
   return match ? match[1].toLowerCase() : '';
 }
 
+
+function hasHtmlTagNameDelimiter(character) {
+  return character === '>' || character === '/' || /[\t\n\f\r ]/.test(character ?? '');
+}
+
+function findTagEnd(input, start) {
+  let quote = null;
+  for (let index = start; index < input.length; index += 1) {
+    const character = input[index];
+    if (quote) {
+      if (character === quote) quote = null;
+    } else if (character === '"' || character === "'") {
+      quote = character;
+    } else if (character === '>') {
+      return index + 1;
+    }
+  }
+  return input.length;
+}
+
+function startsWithTagSequence(input, index, sequence) {
+  return input.slice(index, index + sequence.length).toLowerCase() === sequence;
+}
+
+function findRawTextEnd(input, start, tag) {
+  if (tag === 'style') {
+    for (let index = start; index < input.length; index += 1) {
+      if (startsWithTagSequence(input, index, '</style') && hasHtmlTagNameDelimiter(input[index + 7])) {
+        return findTagEnd(input, index);
+      }
+    }
+    return input.length;
+  }
+
+  // Legacy escaped script content has two extra states. The first </script>
+  // inside a double-escaped region is text; only the next one closes the element.
+  let state = 'data';
+  for (let index = start; index < input.length;) {
+    if (startsWithTagSequence(input, index, '</script') && hasHtmlTagNameDelimiter(input[index + 8])) {
+      const end = findTagEnd(input, index);
+      if (state === 'double-escaped') {
+        state = 'escaped';
+        index = end;
+        continue;
+      }
+      return end;
+    }
+
+    if (startsWithTagSequence(input, index, '<script') && hasHtmlTagNameDelimiter(input[index + 7])) {
+      const end = findTagEnd(input, index);
+      if (state === 'escaped') state = 'double-escaped';
+      index = end;
+      continue;
+    }
+
+    if (input.startsWith('<!--', index)) {
+      if (state === 'data') state = 'escaped';
+      index += 4;
+      continue;
+    }
+
+    if (input.startsWith('-->', index)) {
+      if (state === 'escaped') state = 'data';
+      index += 3;
+      continue;
+    }
+
+    index += 1;
+  }
+
+  return input.length;
+}
+
+function tokenizeHtmlForMinification(input) {
+  // Keep quoted attribute contents inside their opening tag.
+  const pattern = /<!--[\s\S]*?-->|<![^>]*>|<[a-z](?:"[^"]*"|'[^']*'|[^"'<>])*>|<[^>]*>|[^<]+/gi;
+  const tokens = [];
+  let match;
+
+  while ((match = pattern.exec(input))) {
+    const token = match[0];
+    const rawTag = token.match(/^<(script|style)(?=[\t\n\f\r />])/i)?.[1].toLowerCase();
+    if (!rawTag) {
+      tokens.push(token);
+      continue;
+    }
+
+    const end = findRawTextEnd(input, pattern.lastIndex, rawTag);
+    tokens.push(input.slice(match.index, end));
+    pattern.lastIndex = end;
+  }
+
+  return tokens;
+}
+
 export function minifyHtmlSafely(input) {
-  // Keep quoted attribute contents inside their opening tag, and keep script
-  // and style contents opaque as raw text. A script/style opener must be
-  // followed by whitespace, '/', or '>' so custom elements such as
-  // <script-loader> are not mistaken for raw-text elements. Inside a script,
-  // a double-escaped region (<!-- ... <script> ... </script>) does not end
-  // the element; only a later </script> does, so comment-looking script text
-  // after the inner </script> stays inside the script token.
-  const pattern = /<!--[\s\S]*?-->|<script(?=[\s/>])(?:"[^"]*"|'[^']*'|[^"'<>])*>(?:(?:<!--(?:(?!-->|<\/script(?=[\s/>])|<script(?=[\s/>]))[\s\S])*?<script(?=[\s/>])(?:"[^"]*"|'[^']*'|[^"'<>])*>(?:(?!<\/script(?=[\s/>]))[\s\S])*?<\/script(?=[\s/>])(?:"[^"]*"|'[^']*'|[^"'<>])*>(?:(?:(?!-->|<\/script(?=[\s/>])|<script(?=[\s/>]))[\s\S])*?<script(?=[\s/>])(?:"[^"]*"|'[^']*'|[^"'<>])*>(?:(?!<\/script(?=[\s/>]))[\s\S])*?<\/script(?=[\s/>])(?:"[^"]*"|'[^']*'|[^"'<>])*>)*|(?!<\/script(?=[\s/>]))[\s\S])*?<\/script(?=[\s/>])(?:"[^"]*"|'[^']*'|[^"'<>])*>|[\s\S]*$)|<style(?=[\s/>])(?:"[^"]*"|'[^']*'|[^"'<>])*>(?:[\s\S]*?<\/style(?=[\s/>])(?:"[^"]*"|'[^']*'|[^"'<>])*>|[\s\S]*$)|<![^>]*>|<[a-z](?:"[^"]*"|'[^']*'|[^"'<>])*>|<[^>]*>|[^<]+/gi;
-  const tokens = (input.match(pattern) || []).filter(token => !/^<!--/.test(token));
+  const tokens = tokenizeHtmlForMinification(input).filter(token => !/^<!--/.test(token));
   const preserveStack = [];
 
   return tokens.filter((token, index) => {

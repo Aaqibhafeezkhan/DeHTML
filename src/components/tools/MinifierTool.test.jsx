@@ -282,4 +282,26 @@ describe('MinifierTool', () => {
     expect(screen.getByPlaceholderText('Paste your HTML here...')).toHaveValue('')
     expect(screen.getByPlaceholderText('Minified output will appear here...')).toHaveValue('')
   })
+
+  it('keeps repeated double-escaped script regions opaque until the real closing tag', () => {
+    const input = '<script><!-- <script>first</script> <!-- <script>second</script> const marker = "<!-- keep -->"; </script><p>after</p>'
+    expect(minifyHtmlSafely(input)).toBe(input)
+  })
+
+  it('does not mistake a partial closing tag name for the script end tag', () => {
+    const input = '<script>const marker = "</script-loader>";</script>  <p>after</p>'
+    expect(minifyHtmlSafely(input)).toBe('<script>const marker = "</script-loader>";</script><p>after</p>')
+  })
+
+  it('keeps an unclosed style element opaque through the end of the input', () => {
+    const input = '<div><style>.example::after { content: "<!-- keep -->"; }<!-- also keep -->'
+    expect(minifyHtmlSafely(input)).toBe(input)
+  })
+
+
+  it('keeps script termination aligned after Unicode text', () => {
+    const input = '<script>const city = "İstanbul";</script>  <p>after</p>'
+    expect(minifyHtmlSafely(input)).toBe('<script>const city = "İstanbul";</script><p>after</p>')
+  })
+
 })
