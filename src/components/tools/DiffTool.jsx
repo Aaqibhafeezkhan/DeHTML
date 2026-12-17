@@ -23,8 +23,21 @@ const DiffTool = () => {
     addToast(result.length ? 'Diff calculated.' : 'No differences found.', 'success');
   };
 
+  const getFormattedDiff = () => (diffResult || []).map(formatDiffLine).join('\n');
+
+  const handleCopy = async () => {
+    const content = getFormattedDiff();
+    if (!content) return;
+    try {
+      await navigator.clipboard.writeText(content);
+      addToast('Comparison copied to clipboard!', 'success');
+    } catch {
+      addToast('Failed to copy to clipboard.', 'error');
+    }
+  };
+
   const handleDownload = () => {
-    const content = (diffResult || []).map(formatDiffLine).join('\n');
+    const content = getFormattedDiff();
     if (downloadTextFile(content, 'comparison.diff.txt')) addToast('Comparison downloaded.', 'success');
     else addToast('There is no comparison output to download.', 'warning');
   };
@@ -48,6 +61,7 @@ const DiffTool = () => {
       <div className={styles.actions}>
         <button onClick={computeDiff} className={styles.btnPrimary}>Compare Texts</button>
         <button onClick={() => { setText1(''); setText2(''); setDiffResult(null); }} className={styles.btnOutline}>Clear</button>
+        <button onClick={handleCopy} disabled={!diffResult || !diffResult.length} className={styles.btnSecondary}>Copy Diff</button>
         <button onClick={handleDownload} disabled={!diffResult || !diffResult.length} className={styles.btnSecondary}>Download Diff</button>
       </div>
       {diffResult !== null && (
