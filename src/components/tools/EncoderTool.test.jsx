@@ -29,6 +29,17 @@ describe('EncoderTool', () => {
   })
 
   it.each([
+    ['<strong>Hello &amp; welcome</strong>', 'Hello & welcome'],
+    ['&amp;lt;strong&amp;gt;', '&lt;strong&gt;'],
+  ])('decodes parsed text from %s without decoding twice', (input, expected) => {
+    renderTool()
+    fireEvent.click(screen.getByRole('button', { name: 'Decode HTML Entities' }))
+    fireEvent.change(screen.getByLabelText('Input Text:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Decode', exact: true }))
+    expect(screen.getByLabelText('Output Text:')).toHaveValue(expected)
+  })
+
+  it.each([
     ['Encode', 'Decode', '&lt;p&gt;Hello&lt;/p&gt;'],
     ['Decode', 'Encode', '&lt;p&gt;Hello&lt;/p&gt;'],
   ])('invalidates %s output when switching to %s', (from, to, input) => {

@@ -42,11 +42,18 @@ Input:  <div>A & B</div>
 Output: &lt;div&gt;A &amp; B&lt;/div&gt;
 ```
 
-Decode:
+Decode reads the browser's parsed text. Actual tags are omitted, but escaped
+tags become literal characters in the output. It decodes one layer at a time:
 
 ```text
+Input:  <strong>Hello &amp; welcome</strong>
+Output: Hello & welcome
+
 Input:  &lt;strong&gt;Hello&lt;/strong&gt;
-Output: Hello
+Output: <strong>Hello</strong>
+
+Input:  &amp;lt;strong&amp;gt;
+Output: &lt;strong&gt;
 ```
 
 Spaces, tabs, and line breaks can be processed on their own. When pasting into the input (including inserting at the caret or replacing a selection), if the result contains only spaces, tabs, or line breaks, Copy and Download preserve pasted CRLF line endings even though the textarea displays them as normal line breaks.
