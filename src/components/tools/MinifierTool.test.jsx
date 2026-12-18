@@ -170,6 +170,21 @@ describe('MinifierTool', () => {
 
   it.each([
     [
+      'explicit license notices in their original order',
+      '/*!  A  */ /* remove */ const x = 1; /** @license MIT */ const y = 2; // gone\n/* @preserve B */',
+      '/*!  A  */const x=1;/** @license MIT */const y=2;/* @preserve B */',
+    ],
+    [
+      'division before a notice and a notice at the end of an interpolation',
+      'const x = 4 / /*! keep */ 2; const y = `${x /*! inner */}`;',
+      'const x=4 / /*! keep */2;const y=`${x/*! inner */}`;',
+    ],
+    [
+      'a line break before a license comment after return',
+      'function f() { return\n/*! legal */ value; }',
+      'function f(){return/*! legal */\nvalue;}',
+    ],
+    [
       'quoted strings',
       [
         'const url = "https://example.com/a//b"; // remove this',

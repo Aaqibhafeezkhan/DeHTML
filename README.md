@@ -98,7 +98,7 @@ The Formatter uses two spaces per level by default. Select **4 spaces** before f
 
 ### Minify code
 
-The Minifier offers separate HTML, CSS, and JavaScript modes. Switching modes keeps your input, but you need to minify again before copying or downloading a result. Editing the input also clears the previous result. JavaScript mode preserves string, template text, and regular-expression contents while removing comments and compacting whitespace where possible. In HTML mode, comments and some formatting whitespace are removed. The space between the inline elements below is preserved:
+The Minifier offers separate HTML, CSS, and JavaScript modes. Switching modes keeps your input, but you need to minify again before copying or downloading a result. Editing the input also clears the previous result. JavaScript mode preserves string, template text, and regular-expression contents while removing ordinary comments and compacting whitespace where possible. Block comments starting with `/*!` or containing `@license` or `@preserve` stay in place. In HTML mode, comments and some formatting whitespace are removed. The space between the inline elements below is preserved:
 
 ```html
 <!-- greeting --><div>

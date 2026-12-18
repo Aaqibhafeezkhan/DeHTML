@@ -59,6 +59,7 @@ function minifyJavaScript(input) {
     let i = start;
     while (i < input.length) {
       const gap = i;
+      let notices = '';
       while (i < input.length) {
         if (/\s/.test(input[i])) i++;
         else if (input.startsWith('//', i)) {
@@ -66,13 +67,22 @@ function minifyJavaScript(input) {
         } else if (input.startsWith('/*', i)) {
           const end = input.indexOf('*/', i + 2);
           if (end < 0) break;
+          const comment = input.slice(i, end + 2);
+          if (comment.startsWith('/*!') || /@(license|preserve)\b/.test(comment)) {
+            // A division slash immediately followed by /* would start a line comment.
+            if (!notices && previous === '/') notices += ' ';
+            notices += comment;
+          }
           i = end + 2;
         } else break;
       }
-      if (i === input.length) break;
+      if (i === input.length) {
+        output += notices;
+        break;
+      }
       const char = input[i];
       const newline = lineBreak.test(input.slice(gap, i));
-      if (interpolation && char === '}' && !braces) return { text: output, end: i };
+      if (interpolation && char === '}' && !braces) return { text: output + notices, end: i };
 
       let token;
       if (!input.startsWith('<!--', i) && !input.startsWith('-->', i) && !input.startsWith('/*', i)) {
@@ -87,11 +97,12 @@ function minifyJavaScript(input) {
       // Keep the rest unchanged when a slash or other syntax cannot be classified safely.
       if (!token) return interpolation ? null : { text: output + input.slice(gap) };
 
+      output += notices;
       if (previous && gap < i) {
         const tight = delimiter.test(previous) || delimiter.test(token.text)
           || (compactOperator.test(previous) && !anyOperator.test(token.text))
           || (compactOperator.test(token.text) && !anyOperator.test(previous));
-        output += newline ? '\n' : tight ? '' : ' ';
+        output += newline ? '\n' : tight || notices ? '' : ' ';
       }
       output += token.text;
 
