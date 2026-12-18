@@ -103,7 +103,7 @@ The Minifier offers separate HTML, CSS, and JavaScript modes. Switching modes ke
 <div><span>Hello</span> <strong>world</strong></div>
 ```
 
-In CSS mode, the minifier compacts formatting outside quoted values and leaves their contents unchanged, including spaces and escapes in `content` or quoted `url(...)` values. Ordinary CSS comments are removed; license comments starting with `/*!` are kept verbatim.
+In CSS mode, the minifier compacts formatting outside quoted values and leaves their contents unchanged, including spaces and escapes in `content`, quoted `url(...)` values, and `@property` descriptors such as `syntax`. Ordinary CSS comments are removed; license comments starting with `/*!` are kept verbatim.
 
 ### Preview HTML, CSS, and JavaScript
 
