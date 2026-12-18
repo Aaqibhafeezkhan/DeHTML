@@ -1,4 +1,5 @@
 const quotedStringOrComment = /"(?:\\[\s\S]|[^"\\])*(?:"|\\?$)|'(?:\\[\s\S]|[^'\\])*(?:'|\\?$)|\/\*[\s\S]*?\*\//g
+const sourceMapDirective = /^\/\*[@#]\s*sourceMappingURL=\S*\s*\*\/$/
 
 // Tracks whether the scan is inside a declaration block, so a ':' can be told
 // apart: in a selector, whitespace before it can be a descendant combinator
@@ -99,22 +100,22 @@ export function minifyCss(css) {
   let outside = ''
   let cursor = 0
   const context = createContext()
-  const licenseChunks = []
+  const retainedChunks = []
 
   function flush(text) {
     // A retained comment is opaque to CSS context. Look across it for the
     // next delimiter so formatting before it still knows a nested selector
     // from a declaration. Stop at the next quoted token as before.
     let nextBoundary = text.match(/[;{}]/)?.[0] ?? ''
-    for (let i = licenseChunks.length - 1; i >= 0; i -= 1) {
-      const chunk = licenseChunks[i]
+    for (let i = retainedChunks.length - 1; i >= 0; i -= 1) {
+      const chunk = retainedChunks[i]
       chunk.nextBoundary = nextBoundary
       nextBoundary = chunk.text.match(/[;{}]/)?.[0] ?? nextBoundary
     }
-    for (const chunk of licenseChunks) {
+    for (const chunk of retainedChunks) {
       output += compactFormatting(chunk.text, context, chunk.nextBoundary) + chunk.token
     }
-    licenseChunks.length = 0
+    retainedChunks.length = 0
     return compactFormatting(text, context)
   }
 
@@ -122,8 +123,8 @@ export function minifyCss(css) {
     outside += css.slice(cursor, index)
     cursor = index + token.length
     if (token.startsWith('/*')) {
-      if (token.startsWith('/*!')) {
-        licenseChunks.push({ text: outside, token })
+      if (token.startsWith('/*!') || sourceMapDirective.test(token)) {
+        retainedChunks.push({ text: outside, token })
         outside = ''
       }
       continue

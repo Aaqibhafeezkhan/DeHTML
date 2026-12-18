@@ -18,6 +18,19 @@ describe('minifyCss', () => {
     expect(result.endsWith(end)).toBe(true)
   })
 
+  it('keeps source map directives verbatim at the start and end of a stylesheet', () => {
+    const start = '/*@ sourceMappingURL=legacy.css.map */'
+    const end = '/*#  sourceMappingURL=data:application/json;base64,e30= */'
+    const input = `${start}/* remove */.a { color: red; }/*! keep */${end}`
+    expect(minifyCss(input)).toBe(`${start}.a{color:red;}/*! keep */${end}`)
+  })
+
+  it('removes lookalike comments and leaves quoted source map text alone', () => {
+    const literal = '"/*#  sourceMappingURL=literal.css.map */"'
+    const input = `/*# sourceURL=app.css */.a { content: ${literal}; }/*# sourceMappingURL=app.css.map is stale */`
+    expect(minifyCss(input)).toBe(`.a{content:${literal};}`)
+  })
+
   it('does not treat comment-like text inside quoted values as CSS comments', () => {
     const quoted = `content: "not /* a comment */ or /*! a license */"`
     expect(minifyCss(`.a { ${quoted}; /* drop */ }`)).toBe('.a{content:"not /* a comment */ or /*! a license */";}')
