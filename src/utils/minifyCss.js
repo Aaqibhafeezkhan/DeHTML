@@ -8,7 +8,11 @@ function createContext() {
   const parens = [] // kind of each open parenthesis: 'selector', 'condition' or 'value'
   let prelude = ''
   let declaration = false
-  const inDeclarationBlock = () => blocks.length > 0 && (!blocks.at(-1).startsWith('@') || /^@(font-face|page)\b/.test(blocks.at(-1)))
+  const inDeclarationBlock = () => {
+    const block = blocks.at(-1)
+    if (block === undefined) return false
+    return !block.startsWith('@') || /^@(font-face|page)\b/.test(block) || /^@property\s/i.test(block)
+  }
   const inAtRulePrelude = () => prelude.trim().startsWith('@')
   // Parentheses hold selectors when opened by a functional pseudo-class in a
   // selector (":is(", ":not(", ":has(", ":nth-child(2n of S)"), by the

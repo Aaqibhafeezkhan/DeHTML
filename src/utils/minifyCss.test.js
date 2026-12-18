@@ -23,6 +23,22 @@ describe('minifyCss', () => {
     expect(minifyCss(`.a { ${quoted}; /* drop */ }`)).toBe('.a{content:"not /* a comment */ or /*! a license */";}')
   })
 
+  it('compacts @property descriptors without rewriting the custom property name', () => {
+    const input = '@property --brand-color { syntax: "<color>" ; inherits : false ; initial-value: red; }'
+    expect(minifyCss(input)).toBe('@property --brand-color{syntax:"<color>";inherits:false;initial-value:red;}')
+  })
+
+  it('preserves quoted @property descriptor contents inside a group rule', () => {
+    const syntax = '" <length>  |  auto "'
+    const notice = '/*! keep this notice */'
+    const input = `@media screen { @PROPERTY --space-S { syntax : ${syntax} ; ${notice} inherits: false; initial-value : 0px; } }`
+    expect(minifyCss(input)).toBe(`@media screen{@PROPERTY --space-S{syntax:${syntax};${notice} inherits:false;initial-value:0px;}}`)
+  })
+
+  it('does not treat an at-rule with a similar name as @property', () => {
+    expect(minifyCss('@property-other --a { sample : value ; }')).toBe('@property-other --a{sample : value;}')
+  })
+
   it('does not let a retained comment hide the boundary of a nested selector', () => {
     const input = '.a { & :/*! { ignored } */hover { color: red } }'
     expect(minifyCss(input)).toBe('.a{& :/*! { ignored } */hover{color:red}}')
