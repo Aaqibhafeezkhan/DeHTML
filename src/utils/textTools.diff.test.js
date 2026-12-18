@@ -91,3 +91,20 @@ describe('final newline changes', () => {
     ]);
   });
 });
+
+describe('Unicode whitespace comparison', () => {
+  it.each(['\u00a0', '\u2003', '\t', '\u0085', ' \t\u00a0\u2003'])(
+    'ignores %j only on request without changing the original result text',
+    whitespace => {
+      const original = `A${whitespace}B`;
+      expect(computeTextDiff(original, 'A B', true)).toEqual([equal(original)]);
+      expect(computeTextDiff(original, 'A B')).toEqual([removed(original), added('A B')]);
+    },
+  );
+
+  it('keeps Unicode line separators and the final newline independent of normalization', () => {
+    expect(computeTextDiff('A\u00a0B\u2028C\tD', 'A B\nC D\u2029', true)).toEqual([
+      equal('A\u00a0B'), equal('C\tD'), { type: 'eof', text: 'Final newline added' },
+    ]);
+  });
+});
