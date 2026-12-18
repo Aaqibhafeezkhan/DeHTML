@@ -45,7 +45,12 @@ export default function App() {
         <Header />
         <main className={styles.main}>
           <TabBar tabs={TABS} active={activeTab} onChange={(id) => { setActiveTab(id); setInputText(''); setOutputText('') }} />
-          <div className={styles.toolArea}>
+          <div
+            className={styles.toolArea}
+            role="tabpanel"
+            id={`panel-${activeTab}`}
+            aria-labelledby={`tab-${activeTab}`}
+          >
             {renderTool()}
           </div>
           {activeTab === 'strip' && <StatsPanel text={outputText} />}
