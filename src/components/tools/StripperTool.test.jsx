@@ -44,6 +44,7 @@ describe('StripperTool', () => {
     ['missing, empty, and whitespace-only image alternatives', '<p>Before<img src="one.png"><img src="two.png" alt=""><img src="three.png" alt="  "> after</p>', 'Before after'],
     ['image alternative inside preformatted text', '<pre>  before <img alt="one  two"><br>  after  </pre>', '  before one  two\n  after  '],
     ['empty protected content', '<p>One</p><pre></pre><p>Two</p>', 'One\nTwo'],
+    ['table cells and rows', '<table><tr><th>Name</th><th>Age</th></tr><tr><td>Ann</td><td>30</td></tr></table>', 'Name\tAge\nAnn\t30'],
   ])('extracts exact plain text for %s', (_, markup, expected) => {
     render(<TestWrapper initialInput={markup} />)
     fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }))
