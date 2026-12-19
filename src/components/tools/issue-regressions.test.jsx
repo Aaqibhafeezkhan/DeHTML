@@ -40,13 +40,43 @@ describe('issue regression helpers', () => {
     expect(formatStatsSummary('Hello world\nfrom DeHTML')).toBe('Characters: 23\nWords: 4\nLines: 2');
   });
 
-  it('does not invoke a download for empty output and revokes temporary URLs', () => {
-    expect(downloadTextFile('','empty.txt',{documentRef:{},urlApi:{}})).toBe(false);
-    const calls = [];
-    const documentRef = { createElement(){return {click(){calls.push('click');}};} };
-    const urlApi = { createObjectURL(){calls.push('create');return 'blob:test';}, revokeObjectURL(url){calls.push(url);} };
-    expect(downloadTextFile('data','output.txt',{documentRef,urlApi,BlobClass:class{constructor(parts,options){this.parts=parts;this.options=options;}}})).toBe(true);
-    expect(calls).toEqual(['create','click','blob:test']);
+  it('skips empty or non-string downloads without allocating a URL', () => {
+    const urlApi = { createObjectURL: vi.fn() };
+    for (const content of ['', null, 23]) {
+      expect(downloadTextFile(content, 'empty.txt', { urlApi })).toBe(false);
+    }
+    expect(urlApi.createObjectURL).not.toHaveBeenCalled();
+  });
+
+  it('keeps the URL available during the click and revokes it once on a later task', () => {
+    vi.useFakeTimers();
+    try {
+      const link = { click: vi.fn() };
+      const documentRef = { createElement: () => link };
+      const urlApi = { createObjectURL: () => 'blob:test', revokeObjectURL: vi.fn() };
+      expect(downloadTextFile('data', 'output.txt', { documentRef, urlApi, BlobClass: Blob })).toBe(true);
+      expect(link.click).toHaveBeenCalledOnce();
+      expect(link.download).toBe('output.txt');
+      expect(link.href).toBe('blob:test');
+      expect(urlApi.revokeObjectURL).not.toHaveBeenCalled();
+      vi.runAllTimers();
+      expect(urlApi.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:test');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('also releases the URL if clicking throws', () => {
+    vi.useFakeTimers();
+    try {
+      const documentRef = { createElement: () => ({ click() { throw new Error('blocked'); } }) };
+      const urlApi = { createObjectURL: () => 'blob:blocked', revokeObjectURL: vi.fn() };
+      expect(() => downloadTextFile('data', 'output.txt', { documentRef, urlApi })).toThrow('blocked');
+      vi.runAllTimers();
+      expect(urlApi.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:blocked');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
