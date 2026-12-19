@@ -38,9 +38,11 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
         return;
       }
       const block = !inWhitespaceSensitive && blockElements.has(node.nodeName);
+      const cell = !inWhitespaceSensitive && (node.nodeName === 'TD' || node.nodeName === 'TH');
       const preserve = inWhitespaceSensitive || whitespaceSensitive.has(node.nodeName);
       if (block) append('\n', false);
       node.childNodes.forEach(child => extract(child, preserve));
+      if (cell) append('\t', false);
       if (block) append('\n', false);
     };
     extract(temp);
