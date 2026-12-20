@@ -150,6 +150,16 @@ export default function MinifierTool() {
     if (type === 'html') result = minifyHtmlSafely(input);
     else if (type === 'css') result = minifyCss(input);
     else if (type === 'js') result = minifyJavaScript(input);
+    else if (type === 'json') {
+      try {
+        JSON.parse(input);
+      } catch {
+        addToast('Invalid JSON. Check quotes and brackets, and remove comments or trailing commas.', 'error');
+        return;
+      }
+      // Reusing the original tokens avoids rounding large numbers or reordering keys.
+      result = input.replace(/("(?:[^"\\]|\\.)*")|[ \t\r\n]+/g, '$1');
+    }
     setOutput(result);
     const originalSize = new Blob([input]).size;
     const newSize = new Blob([result]).size;
@@ -170,11 +180,17 @@ export default function MinifierTool() {
 
   return (
     <div className={styles.container}>
-      <div className={styles.actions} style={{ justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', gap: '1rem' }}>
-          {['html', 'css', 'js'].map(t => <button key={t} onClick={() => changeType(t)} aria-label={`${t.toUpperCase()} minification mode`} className={type === t ? styles.btnPrimary : styles.btnSecondary}>{t.toUpperCase()}</button>)}
+      <div className={styles.actions} style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+          {['html', 'css', 'js', 'json'].map(t => (
+            <button key={t} onClick={() => changeType(t)} aria-pressed={type === t}
+              aria-label={`${t.toUpperCase()} minification mode`}
+              className={type === t ? styles.btnPrimary : styles.btnSecondary}>
+              {t.toUpperCase()}
+            </button>
+          ))}
         </div>
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           <button onClick={handleClear} className={styles.btnOutline}>Clear</button>
           <button onClick={handleMinify} className={styles.btnPrimary}>Minify Code</button>
           <button onClick={handleCopy} className={styles.btnSecondary}>Copy Output</button>

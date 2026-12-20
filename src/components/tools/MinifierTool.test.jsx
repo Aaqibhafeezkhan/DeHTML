@@ -240,7 +240,35 @@ describe('MinifierTool', () => {
   })
 
   it.each([
+    [' { "data": [ true, false, null, {}, [ ] ] } ', '{"data":[true,false,null,{},[]]}'],
+    ['\n[ 9007199254740993, -0, 1.20e+400 ]\t', '[9007199254740993,-0,1.20e+400]'],
+    [' { "2": "雪  ☃", "1": "a \\" b \\\\ // c" }', '{"2":"雪  ☃","1":"a \\" b \\\\ // c"}'],
+    [' "  hello  " ', '"  hello  "'],
+  ])('compacts JSON without changing values in %s', (input, expected) => {
+    renderTool()
+    fireEvent.click(screen.getByRole('button', { name: 'JSON minification mode' }))
+    fireEvent.change(screen.getByLabelText('Original JSON Code'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Minify Code' }))
+    expect(screen.getByLabelText('Minified Result')).toHaveValue(expected)
+  })
+
+  it.each(['{"x":}', '[1,]', '{"a":1,}', '[/* note */1]', '// note\n{}', '1 2'])(
+    'rejects invalid JSON and keeps the original input for correction: %s', (input) => {
+      renderTool()
+      fireEvent.click(screen.getByRole('button', { name: 'JSON minification mode' }))
+      const editor = screen.getByLabelText('Original JSON Code')
+      fireEvent.change(editor, { target: { value: input } })
+      fireEvent.click(screen.getByRole('button', { name: 'Minify Code' }))
+      expect(screen.getByText(/Invalid JSON/)).toBeInTheDocument()
+      expect(editor).toHaveValue(input)
+      expect(screen.getByLabelText('Minified Result')).toHaveValue('')
+      expect(screen.getByRole('button', { name: 'Download' })).toBeDisabled()
+    },
+  )
+
+  it.each([
     ['HTML', '<p> <!-- note -->hi</p>', 'CSS', 'a { color: red; }', 'a{color:red;}'],
+    ['JS', 'let x = 1;', 'JSON', '{ "id": 42 }', '{"id":42}'],
     ['CSS', 'a { color: red; }', 'JS', 'const x = 1 + 2;', 'const x=1+2;'],
     ['JS', 'const x = 1 + 2;', 'HTML', '<p><!-- note -->hi</p>', '<p>hi</p>'],
   ])('invalidates output when switching from %s (%s) to %s', async (from, original, to, input, expected) => {
@@ -259,6 +287,8 @@ describe('MinifierTool', () => {
     fireEvent.click(mode(from))
     expect(output.value).not.toBe('')
     fireEvent.click(mode(to))
+    expect(mode(to)).toHaveAttribute('aria-pressed', 'true')
+    expect(mode(from)).toHaveAttribute('aria-pressed', 'false')
     expect(editor(to)).toHaveValue(original)
     expect(output).toHaveValue('')
     expect(download).toBeDisabled()

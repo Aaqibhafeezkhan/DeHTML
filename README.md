@@ -12,7 +12,7 @@ DeHTML is a browser-based toolkit for working with HTML and related web code. It
 | **Encode / Decode** | Converts text to HTML entities or decodes HTML markup/entities back to text. |
 | **Diff Viewer** | Compares two text inputs line by line and marks equal, removed, and added lines. |
 | **Formatter** | Adds indentation and line breaks to pasted HTML to make its structure easier to read. |
-| **Minifier** | Reduces HTML, CSS, or JavaScript text by removing comments and/or whitespace using lightweight text transformations. |
+| **Minifier** | Compacts HTML, CSS, JavaScript, or strict JSON. |
 | **Previewer** | Renders pasted HTML, CSS, and JavaScript in a sandboxed iframe with a live preview. |
 
 ## Examples
@@ -98,7 +98,11 @@ The Formatter uses two spaces per level by default. Select **4 spaces** before f
 
 ### Minify code
 
-The Minifier offers separate HTML, CSS, and JavaScript modes. Switching modes keeps your input, but you need to minify again before copying or downloading a result. Editing the input also clears the previous result. JavaScript mode preserves string, template text, and regular-expression contents while removing ordinary comments and compacting whitespace where possible. Block comments starting with `/*!` or containing `@license` or `@preserve` stay in place. In HTML mode, comments and some formatting whitespace are removed. The space between the inline elements below is preserved:
+The Minifier offers separate HTML, CSS, JavaScript, and JSON modes. Switching modes keeps your input, but you need to minify again before copying or downloading a result. Editing the input also clears the previous result.
+
+JSON mode validates the input and removes only whitespace outside strings. It preserves escapes, key order, and the exact digits of large numbers. If the input contains comments, trailing commas, or other invalid JSON, the editor keeps your input so you can correct it.
+
+JavaScript mode preserves string, template text, and regular-expression contents while removing ordinary comments and compacting whitespace where possible. Block comments starting with `/*!` or containing `@license` or `@preserve` stay in place. In HTML mode, comments and some formatting whitespace are removed. The space between the inline elements below is preserved:
 
 ```html
 <!-- greeting --><div>
