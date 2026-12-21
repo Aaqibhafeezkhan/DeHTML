@@ -118,6 +118,8 @@ const FormatterTool = () => {
   const [output, setOutput] = useState('');
   const [indentWidth, setIndentWidth] = useState(2);
 
+  const indent = depth => indentWidth === 'tabs' ? '\t'.repeat(depth) : ' '.repeat(depth * indentWidth);
+
   const formatHtml = html => {
     const tokens = getFormatTokens(html);
     const preserved = getPreservedSpans(tokens);
@@ -127,27 +129,27 @@ const FormatterTool = () => {
       const token = tokens[index];
       const end = preserved.get(index);
       if (end !== undefined) {
-        lines.push(' '.repeat(depth * indentWidth) + tokens.slice(index, end + 1).join(''));
+        lines.push(indent(depth) + tokens.slice(index, end + 1).join(''));
         index = end;
         continue;
       }
       if (getRawTextTag(token)) {
-        lines.push(' '.repeat(depth * indentWidth) + token);
+        lines.push(indent(depth) + token);
         continue;
       }
       const closing = getClosingTag(token);
       const opening = getOpeningTag(token);
-      if (closing) { depth = Math.max(0, depth - 1); lines.push(' '.repeat(depth * indentWidth) + token); continue; }
+      if (closing) { depth = Math.max(0, depth - 1); lines.push(indent(depth) + token); continue; }
       if (opening) {
         const isVoid = isVoidTag(opening, token);
         const nextText = tokens[index + 1];
         const nextClosing = tokens[index + 2];
         const closesInline = !isVoid && nextText && !nextText.trim().startsWith('<') && nextClosing && getClosingTag(nextClosing) === opening;
-        if (closesInline) { lines.push(' '.repeat(depth * indentWidth) + token + nextText + nextClosing); index += 2; }
-        else { lines.push(' '.repeat(depth * indentWidth) + token); if (!isVoid) depth += 1; }
+        if (closesInline) { lines.push(indent(depth) + token + nextText + nextClosing); index += 2; }
+        else { lines.push(indent(depth) + token); if (!isVoid) depth += 1; }
         continue;
       }
-      if (token.trim()) lines.push(' '.repeat(depth * indentWidth) + token.trim());
+      if (token.trim()) lines.push(indent(depth) + token.trim());
     }
     return lines.join('\n');
   };
@@ -182,7 +184,7 @@ const FormatterTool = () => {
       </div>
       <fieldset className={styles.indentOptions}>
         <legend className={styles.label}>Indentation</legend>
-        {[2,4].map(width => <label key={width}><input type="radio" name="formatter-indent" checked={indentWidth===width} onChange={()=>setIndentWidth(width)} />{width} spaces</label>)}
+        {[2, 4, 'tabs'].map(width => <label key={width}><input type="radio" name="formatter-indent" checked={indentWidth === width} onChange={() => setIndentWidth(width)} />{width === 'tabs' ? 'Tabs' : width + ' spaces'}</label>)}
       </fieldset>
       <div className={styles.actions}>
         <button onClick={handleFormat} className={styles.btnPrimary}>Format HTML</button>
