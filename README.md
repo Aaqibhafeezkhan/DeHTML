@@ -104,7 +104,7 @@ The Minifier offers separate HTML, CSS, JavaScript, and JSON modes. Switching mo
 
 JSON mode validates the input and removes only whitespace outside strings. It preserves escapes, key order, and the exact digits of large numbers. If the input contains comments, trailing commas, or other invalid JSON, the editor keeps your input so you can correct it.
 
-JavaScript mode preserves string, template text, and regular-expression contents while removing ordinary comments and compacting whitespace where possible. Block comments starting with `/*!` or containing `@license` or `@preserve` stay in place. In HTML mode, comments and some formatting whitespace are removed. The space between the inline elements below is preserved:
+JavaScript mode preserves string, template text, and regular-expression contents while removing ordinary comments and compacting whitespace where possible. Block comments starting with `/*!` or containing `@license` or `@preserve` stay in place. JavaScript also keeps `//# sourceMappingURL=…` and `//# sourceURL=…` directives (including the legacy `//@` forms) on separate lines. In HTML mode, comments and some formatting whitespace are removed. The space between the inline elements below is preserved:
 
 ```html
 <!-- greeting --><div>

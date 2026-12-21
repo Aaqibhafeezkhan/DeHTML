@@ -170,6 +170,21 @@ describe('MinifierTool', () => {
 
   it.each([
     [
+      'source directives and their line boundaries',
+      '//# sourceURL=app.js\r\nconst a = 1; // remove\n//@ sourceMappingURL=legacy.map\nconst b = 2;\n//# sourceMappingURL=data:application/json;base64,e30=',
+      '//# sourceURL=app.js\nconst a=1;\n//@ sourceMappingURL=legacy.map\nconst b=2;\n//# sourceMappingURL=data:application/json;base64,e30=',
+    ],
+    [
+      'directive-like strings, templates and ordinary comments',
+      'const a = "//# sourceURL=file"; // sourceURL=ignored\nconst b = `//@ sourceMappingURL=literal`; //# sourceURL=bad extra\n//@ sourceURL=ok.js',
+      'const a="//# sourceURL=file";\nconst b=`//@ sourceMappingURL=literal`;\n//@ sourceURL=ok.js',
+    ],
+    [
+      'adjacent directives followed by a license notice and code',
+      '//# sourceURL=a.js\n//@ sourceMappingURL=a.map\n/*! keep */ let a = 1;',
+      '//# sourceURL=a.js\n//@ sourceMappingURL=a.map\n/*! keep */let a=1;',
+    ],
+    [
       'explicit license notices in their original order',
       '/*!  A  */ /* remove */ const x = 1; /** @license MIT */ const y = 2; // gone\n/* @preserve B */',
       '/*!  A  */const x=1;/** @license MIT */const y=2;/* @preserve B */',
