@@ -378,4 +378,21 @@ describe('FormatterTool', () => {
     expect(textNodes(output)).toEqual(textNodes(input))
   })
 
+
+  it.each([['2 spaces', '  '], ['4 spaces', '    '], ['Tabs', '\t']])(
+    'formats and remains stable with %s', (option, indent) => {
+      renderTool()
+      fireEvent.click(screen.getByRole('radio', { name: option }))
+      const input = screen.getByLabelText('Input HTML:')
+      const output = screen.getByLabelText('Formatted HTML:')
+      const format = screen.getByRole('button', { name: 'Format HTML' })
+      fireEvent.change(input, { target: { value: '<main><section><p>Hello <b>world</b></p></section></main>' } })
+      fireEvent.click(format)
+      const expected = ['<main>', indent + '<section>', indent.repeat(2) + '<p>Hello <b>world</b></p>', indent + '</section>', '</main>'].join('\n')
+      expect(output).toHaveValue(expected)
+      fireEvent.change(input, { target: { value: expected } })
+      fireEvent.click(format)
+      expect(output).toHaveValue(expected)
+    }
+  )
 })
