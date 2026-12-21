@@ -199,11 +199,9 @@ The GitHub Actions workflow in `.github/workflows/deploy.yml` builds the applica
 
 ## Contributing
 
-Contributions are welcome, including focused bug fixes, tests, documentation improvements, and ideas for new tools.
+Contributions are welcome, including focused bug fixes, tests, documentation improvements, and ideas for new tools. Start with the [contribution guide](CONTRIBUTING.md), then choose an open, unassigned task: [good first issues](https://github.com/Aaqibhafeezkhan/DeHTML/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22) · [up for grabs](https://github.com/Aaqibhafeezkhan/DeHTML/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3Aup-for-grabs) · [help wanted](https://github.com/Aaqibhafeezkhan/DeHTML/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22help+wanted%22).
 
-1. Check the [open issues](https://github.com/Aaqibhafeezkhan/DeHTML/issues) before starting work.
-2. For a larger change, discuss the scope in the relevant issue first.
-3. Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, checks, and pull request guidance.
+Before starting, comment on the issue with your intended approach so maintainers and other contributors can avoid duplicate work.
 
 You can also [report a bug](https://github.com/Aaqibhafeezkhan/DeHTML/issues/new?template=bug_report.yml) or [request a feature](https://github.com/Aaqibhafeezkhan/DeHTML/issues/new?template=feature_request.yml).
 
