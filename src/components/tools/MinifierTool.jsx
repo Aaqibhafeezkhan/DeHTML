@@ -63,7 +63,14 @@ function minifyJavaScript(input) {
       while (i < input.length) {
         if (/\s/.test(input[i])) i++;
         else if (input.startsWith('//', i)) {
+          const start = i;
           while (i < input.length && !lineBreak.test(input[i])) i++;
+          const comment = input.slice(start, i);
+          if (/^\/\/[@#]\s*source(?:Mapping)?URL=\S+\s*$/.test(comment)) {
+            // Keep each directive on its own line so it cannot swallow the next token.
+            if (notices ? !notices.endsWith('\n') : previous) notices += '\n';
+            notices += comment + (i < input.length ? '\n' : '');
+          }
         } else if (input.startsWith('/*', i)) {
           const end = input.indexOf('*/', i + 2);
           if (end < 0) break;
@@ -98,7 +105,7 @@ function minifyJavaScript(input) {
       if (!token) return interpolation ? null : { text: output + input.slice(gap) };
 
       output += notices;
-      if (previous && gap < i) {
+      if (previous && gap < i && !notices.endsWith('\n')) {
         const tight = delimiter.test(previous) || delimiter.test(token.text)
           || (compactOperator.test(previous) && !anyOperator.test(token.text))
           || (compactOperator.test(token.text) && !anyOperator.test(previous));
