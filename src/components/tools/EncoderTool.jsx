@@ -29,6 +29,11 @@ const EncoderTool = () => {
     setOutput('');
   };
 
+  const changeInput = (event) => {
+    setInput(event.target.value);
+    setOutput('');
+  };
+
   const handlePaste = (event) => {
     const pasted = event.clipboardData.getData('text/plain');
     if (!pasted || !(pasted.includes('\r') || input.includes('\r'))) return;
@@ -46,6 +51,7 @@ const EncoderTool = () => {
     const caret = normalizeLineEndings(input.slice(0, rawOffset(input, start)) + pasted).length;
     field.setSelectionRange(caret, caret);
     setInput(next);
+    setOutput('');
   };
 
   const handleProcess = () => {
@@ -81,7 +87,7 @@ const EncoderTool = () => {
       <div className={styles.editorGrid}>
         <div className={styles.inputGroup}>
           <label className={styles.label} htmlFor="encoder-input">Input Text:</label>
-          <textarea id="encoder-input" value={normalizeLineEndings(input)} onChange={e => setInput(e.target.value)} onPaste={handlePaste} placeholder={`Paste your text to ${mode} here...`} className={styles.textarea} />
+          <textarea id="encoder-input" value={normalizeLineEndings(input)} onChange={changeInput} onPaste={handlePaste} placeholder={`Paste your text to ${mode} here...`} className={styles.textarea} />
         </div>
         <div className={styles.inputGroup}>
           <label className={styles.label} htmlFor="encoder-output">Output Text:</label>
