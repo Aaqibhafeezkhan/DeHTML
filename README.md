@@ -8,7 +8,7 @@ DeHTML is a browser-based toolkit for working with HTML and related web code. It
 
 | Tool | What it does |
 | --- | --- |
-| **Strip Tags** | Extracts readable text from pasted HTML markup. The result also displays character, word, and line counts. Script and style contents are omitted. |
+| **Strip Tags** | Extracts readable text from pasted or locally imported HTML markup. The result also displays character, word, and line counts. Script and style contents are omitted. |
 | **Encode / Decode** | Converts text to HTML entities or decodes HTML markup/entities back to text. |
 | **Diff Viewer** | Compares two text inputs line by line and marks equal, removed, and added lines. |
 | **Formatter** | Adds indentation and line breaks to pasted HTML to make its structure easier to read. |
@@ -30,6 +30,8 @@ Output:
 ```text
 Hello world!
 ```
+
+Use **Import HTML file** in Strip Tags to load a local .html or .htm file into the editor. Review it before selecting **Strip HTML Tags**. The file is read in the browser.
 
 The Strip Tags tool puts adjacent navigation, form, fieldset, details, and dialog elements on separate lines while keeping inline text together. It preserves indentation and blank lines inside `<pre>`, `<code>`, and `<textarea>` while removing nested markup. Non-empty image `alt` text is included in place; images without useful alternative text add nothing. Image URLs and other attributes are not copied to the output. The line count includes blank lines and lines containing only whitespace.
 

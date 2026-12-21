@@ -7,7 +7,8 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
   const { addToast } = useToast();
   const [isStripping, setIsStripping] = useState(false);
   const stripTimeoutRef = useRef(null);
-  useEffect(() => () => clearTimeout(stripTimeoutRef.current), []);
+  const importRef = useRef(0);
+  useEffect(() => () => { importRef.current++; clearTimeout(stripTimeoutRef.current); }, []);
 
   const stripHtml = html => {
     const temp = document.createElement('div');
@@ -74,7 +75,20 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
     if (downloadTextFile(output, 'stripped.txt')) addToast('Plain text downloaded.', 'success');
     else addToast('There is no output to download.', 'warning');
   };
+  const handleImport = async event => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    const request = ++importRef.current;
+    try {
+      const html = await file.text();
+      if (request === importRef.current) setInput(html);
+    } catch {
+      if (request === importRef.current) addToast('Failed to read the HTML file.', 'error');
+    }
+  };
   const handleReset = () => {
+    importRef.current++;
     clearTimeout(stripTimeoutRef.current);
     stripTimeoutRef.current = null;
     setIsStripping(false);
@@ -87,6 +101,8 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
       <div className={styles.editorGrid}>
         <div className={styles.inputGroup}>
           <label className={styles.label} htmlFor="stripper-input">Input HTML:</label>
+          <label htmlFor="stripper-file">Import HTML file</label>
+          <input id="stripper-file" type="file" accept=".html,.htm,text/html" onChange={handleImport} />
           <textarea id="stripper-input" value={input} onChange={e => setInput(e.target.value)} placeholder="Paste your HTML here..." className={styles.textarea} />
         </div>
         <div className={styles.inputGroup}>

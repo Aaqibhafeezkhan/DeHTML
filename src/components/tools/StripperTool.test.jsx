@@ -121,4 +121,40 @@ describe('StripperTool', () => {
     expect(screen.getByPlaceholderText('Paste your HTML here...')).toHaveValue('')
     expect(screen.getByPlaceholderText('Stripped text will appear here...')).toHaveValue('')
   })
+
+  it('imports locally without stripping and allows selecting again after reset', async () => {
+    render(<TestWrapper />)
+    const picker = screen.getByLabelText('Import HTML file')
+    const file = new File(['<p>Imported</p>'], 'page.html', { type: 'text/html' })
+    Object.defineProperty(file, 'text', { value: vi.fn().mockResolvedValue('<p>Imported</p>') })
+    await act(async () => { fireEvent.change(picker, { target: { files: [file] } }) })
+    expect(screen.getByLabelText('Input HTML:')).toHaveValue('<p>Imported</p>')
+    expect(screen.getByLabelText('Plain Text Output:')).toHaveValue('')
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    await act(async () => { fireEvent.change(picker, { target: { files: [file] } }) })
+    expect(file.text).toHaveBeenCalledTimes(2)
+    expect(screen.getByLabelText('Input HTML:')).toHaveValue('<p>Imported</p>')
+  })
+
+  it('keeps the editor on cancellation or a read failure', async () => {
+    render(<TestWrapper />)
+    const picker = screen.getByLabelText('Import HTML file')
+    fireEvent.change(picker, { target: { files: [] } })
+    const file = new File([''], 'bad.htm', { type: 'text/html' })
+    Object.defineProperty(file, 'text', { value: vi.fn().mockRejectedValue(new Error('read failed')) })
+    await act(async () => { fireEvent.change(picker, { target: { files: [file] } }) })
+    expect(screen.getByLabelText('Input HTML:')).toHaveValue('<p>Hello <b>World</b></p>')
+    expect(screen.getByText('Failed to read the HTML file.')).toBeInTheDocument()
+  })
+
+  it('ignores an import that finishes after reset', async () => {
+    render(<TestWrapper />)
+    let finish
+    const file = new File([''], 'slow.html')
+    Object.defineProperty(file, 'text', { value: () => new Promise(resolve => { finish = resolve }) })
+    fireEvent.change(screen.getByLabelText('Import HTML file'), { target: { files: [file] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    await act(async () => { finish('<p>Late</p>') })
+    expect(screen.getByLabelText('Input HTML:')).toHaveValue('')
+  })
 })
