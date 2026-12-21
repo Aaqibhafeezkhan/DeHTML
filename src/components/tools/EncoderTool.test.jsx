@@ -77,6 +77,36 @@ describe('EncoderTool', () => {
     expect(filenames).toEqual([to === 'Decode' ? 'decoded.txt' : 'encoded.html.txt'])
   })
 
+  it('clears the output when the input is edited after processing', () => {
+    renderTool()
+    const inputArea = screen.getByLabelText('Input Text:')
+    const outputArea = screen.getByLabelText('Output Text:')
+    fireEvent.change(inputArea, { target: { value: '<p>Hello</p>' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Encode', exact: true }))
+    expect(outputArea).toHaveValue('&lt;p&gt;Hello&lt;/p&gt;')
+
+    fireEvent.change(inputArea, { target: { value: '<p>Hello!</p>' } })
+    expect(inputArea).toHaveValue('<p>Hello!</p>')
+    expect(outputArea).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Download' })).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Encode', exact: true }))
+    expect(outputArea).toHaveValue('&lt;p&gt;Hello!&lt;/p&gt;')
+  })
+
+  it('clears the output when whitespace is pasted after processing', () => {
+    renderTool()
+    const inputArea = screen.getByLabelText('Input Text:')
+    const outputArea = screen.getByLabelText('Output Text:')
+    fireEvent.change(inputArea, { target: { value: ' \t ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Encode', exact: true }))
+    expect(outputArea).toHaveValue(' \t ')
+
+    inputArea.setSelectionRange(1, 1)
+    expect(fireEvent.paste(inputArea, { clipboardData: { getData: () => '\r\n' } })).toBe(false)
+    expect(outputArea).toHaveValue('')
+  })
+
   it('still encodes a non-breaking space as an entity', () => {
     renderTool()
     fireEvent.change(screen.getByLabelText('Input Text:'), { target: { value: '\u00a0' } })
