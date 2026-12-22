@@ -108,3 +108,15 @@ describe('Unicode whitespace comparison', () => {
     ]);
   });
 });
+
+it('ignores blank lines independently while preserving nonblank text', () => {
+  const before = '  alpha  \r\n \t\r\nbeta\r\n'
+  const after = 'alpha\n\nbeta\n'
+  expect(computeTextDiff(before, after, false, true)).toEqual([
+    removed('  alpha  '), added('alpha'), equal('beta'),
+  ])
+  expect(computeTextDiff(before, after, true, true)).toEqual([equal('  alpha  '), equal('beta')])
+  expect(computeTextDiff('a\r\n \t\r\nb\r\n', 'a\r\nb\r\n', false, true))
+    .toEqual([equal('a'), equal('b')])
+  expect(computeTextDiff('a\nb', 'a\n\nb', false, false)).toContainEqual(added(''))
+})

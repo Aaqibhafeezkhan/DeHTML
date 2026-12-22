@@ -30,11 +30,18 @@ function normalizeLine(line, ignoreWhitespace) {
 
 const MAX_DIFF_CELLS = 1_000_000;
 
-export function computeTextDiff(original, modified, ignoreWhitespace = false) {
-  const before = getLines(original);
-  const after = getLines(modified);
+export function computeTextDiff(original, modified, ignoreWhitespace = false, ignoreBlankLines = false) {
+  const lines = value => {
+    const result = getLines(value);
+    return ignoreBlankLines ? result.filter(line => line.trim() !== '') : result;
+  };
+  const before = lines(original);
+  const after = lines(modified);
   const beforeKeys = before.map(line => normalizeLine(line, ignoreWhitespace));
   const afterKeys = after.map(line => normalizeLine(line, ignoreWhitespace));
+  if (ignoreBlankLines && beforeKeys.length === afterKeys.length &&
+      beforeKeys.every((key, index) => key === afterKeys[index]) &&
+      hasFinalNewline(original) === hasFinalNewline(modified)) return [];
   const result = [];
   let i = 0;
   let j = 0;

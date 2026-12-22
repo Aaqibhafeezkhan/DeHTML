@@ -145,3 +145,15 @@ describe('DiffTool', () => {
     expect(screen.getByPlaceholderText('Paste original text here...')).toHaveValue('')
   })
 })
+
+it('invalidates results when blank-line comparison changes', () => {
+  render(<ToastProvider><DiffTool /><ToastContainer /></ToastProvider>)
+  fireEvent.change(screen.getByLabelText('Original Text:'), { target: { value: 'a\nb' } })
+  fireEvent.change(screen.getByLabelText('Modified Text:'), { target: { value: 'a\n\nb' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
+  expect(screen.getByText('Difference Output:')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Ignore blank lines' }))
+  expect(screen.queryByText('Difference Output:')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
+  expect(screen.getByText('No differences found.', { selector: 'p' })).toBeInTheDocument()
+})

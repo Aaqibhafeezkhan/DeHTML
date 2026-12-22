@@ -219,3 +219,5 @@ DeHTML is released under the [MIT License](LICENSE).
 ## Previewer sandbox boundary
 
 The Previewer uses an iframe with the `allow-scripts` sandbox permission so pasted scripts can run as part of the preview. It does not grant `allow-same-origin`, top-level navigation, or pop-up permissions. The editor preserves the full input and warns when it exceeds 500,000 characters; it does not silently truncate large examples. This sandbox is a browser isolation measure, not an HTML sanitizer or a guarantee that arbitrary untrusted embedded content is safe. Use only code and embedded resources you trust.
+
+The Diff tool can ignore blank lines independently of whitespace differences.
