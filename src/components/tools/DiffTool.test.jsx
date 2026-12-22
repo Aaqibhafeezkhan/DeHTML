@@ -11,6 +11,21 @@ vi.mock('../../utils/downloadText', () => ({ downloadTextFile: vi.fn(() => true)
 describe('DiffTool', () => {
   const renderTool = () => render(<ToastProvider><DiffTool /><ToastContainer /></ToastProvider>)
 
+  it('clears the diff on toggling blank lines and preserves non-blank text on export', () => {
+    renderTool()
+    fireEvent.change(screen.getByPlaceholderText('Paste original text here...'), { target: { value: '  a\n \nb' } })
+    fireEvent.change(screen.getByPlaceholderText('Paste modified text here...'), { target: { value: '  a\nb' } })
+    const compare = screen.getByRole('button', { name: 'Compare Texts' })
+    const download = screen.getByRole('button', { name: 'Download Diff' })
+    fireEvent.click(compare)
+    expect(download).toBeEnabled()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Ignore blank lines' }))
+    expect(download).toBeDisabled()
+    fireEvent.click(compare)
+    fireEvent.click(download)
+    expect(downloadTextFile.mock.lastCall).toContain('    a\n  b')
+  })
+
   it('shows an explicit no-differences result when both fields are empty', () => {
     renderTool()
     fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
