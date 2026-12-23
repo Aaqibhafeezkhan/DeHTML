@@ -15,10 +15,11 @@ const DiffTool = () => {
   const [text1, setText1] = useState('');
   const [text2, setText2] = useState('');
   const [ignoreWhitespace, setIgnoreWhitespace] = useState(false);
+  const [ignoreBlankLines, setIgnoreBlankLines] = useState(false);
   const [diffResult, setDiffResult] = useState(null);
 
   const computeDiff = () => {
-    const result = computeTextDiff(text1, text2, ignoreWhitespace);
+    const result = computeTextDiff(text1, text2, ignoreWhitespace, ignoreBlankLines);
     setDiffResult(result);
     addToast(result.length ? 'Diff calculated.' : 'No differences found.', 'success');
   };
@@ -57,6 +58,10 @@ const DiffTool = () => {
       <label className={styles.label}>
         <input type="checkbox" checked={ignoreWhitespace} onChange={e => { setIgnoreWhitespace(e.target.checked); setDiffResult(null); }} />
         Ignore whitespace differences
+      </label>
+      <label className={styles.label}>
+        <input type="checkbox" checked={ignoreBlankLines} onChange={e => { setIgnoreBlankLines(e.target.checked); setDiffResult(null); }} />
+        Ignore blank lines
       </label>
       <div className={styles.actions}>
         <button onClick={computeDiff} className={styles.btnPrimary}>Compare Texts</button>

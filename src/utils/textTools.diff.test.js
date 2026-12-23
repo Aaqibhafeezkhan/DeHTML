@@ -108,3 +108,22 @@ describe('Unicode whitespace comparison', () => {
     ]);
   });
 });
+
+describe('ignoring blank lines', () => {
+  it('filters inserted and removed blank lines, including CRLF and whitespace-only lines', () => {
+    const text = 'a\r\n \t\r\nb\r\n\r\n';
+    const clean = 'a\nb\n';
+    for (const [left, right] of [[text, clean], [clean, text]]) {
+      expect(computeTextDiff(left, right, false, true)).toEqual([equal('a'), equal('b')]);
+    }
+  });
+
+  it('keeps blank lines and whitespace normalization independent', () => {
+    const left = '  a  b\n\nc';
+    const right = 'a b\nc';
+    expect(computeTextDiff(left, right)).toContainEqual(removed(''));
+    expect(computeTextDiff(left, right, true)).toEqual([equal('  a  b'), removed(''), equal('c')]);
+    expect(computeTextDiff(left, right, false, true)).toContainEqual(removed('  a  b'));
+    expect(computeTextDiff(left, right, true, true)).toEqual([equal('  a  b'), equal('c')]);
+  });
+});

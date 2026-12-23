@@ -17,11 +17,11 @@ function hasFinalNewline(value) {
   return LINE_BREAK.test(value.slice(-1));
 }
 
-function getLines(value) {
+function getLines(value, ignoreBlankLines) {
   if (value === '') return [];
   const lines = value.split(LINE_BREAK);
   if (hasFinalNewline(value)) lines.pop();
-  return lines;
+  return ignoreBlankLines ? lines.filter(line => /[^\p{White_Space}]/u.test(line)) : lines;
 }
 
 function normalizeLine(line, ignoreWhitespace) {
@@ -30,9 +30,9 @@ function normalizeLine(line, ignoreWhitespace) {
 
 const MAX_DIFF_CELLS = 1_000_000;
 
-export function computeTextDiff(original, modified, ignoreWhitespace = false) {
-  const before = getLines(original);
-  const after = getLines(modified);
+export function computeTextDiff(original, modified, ignoreWhitespace = false, ignoreBlankLines = false) {
+  const before = getLines(original, ignoreBlankLines);
+  const after = getLines(modified, ignoreBlankLines);
   const beforeKeys = before.map(line => normalizeLine(line, ignoreWhitespace));
   const afterKeys = after.map(line => normalizeLine(line, ignoreWhitespace));
   const result = [];
