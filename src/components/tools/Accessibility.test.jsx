@@ -115,4 +115,21 @@ describe('tool tabs are linked to their panels', () => {
     expect(panel).toHaveAttribute('id', 'panel-diff')
     expect(panel).toHaveAttribute('aria-labelledby', selected.id)
   })
+
+  it('resolves every tab aria-controls to exactly one tabpanel', () => {
+    render(<App />)
+
+    const tabs = screen.getAllByRole('tab')
+    const panels = screen.getAllByRole('tabpanel', { hidden: true })
+    expect(tabs.length).toBeGreaterThan(0)
+    expect(panels).toHaveLength(tabs.length)
+
+    tabs.forEach((tab) => {
+      const matches = panels.filter((panel) => panel.id === tab.getAttribute('aria-controls'))
+      expect(matches).toHaveLength(1)
+      expect(matches[0]).toHaveAttribute('aria-labelledby', tab.id)
+    })
+
+    expect(screen.getAllByRole('tabpanel')).toHaveLength(1)
+  })
 })
