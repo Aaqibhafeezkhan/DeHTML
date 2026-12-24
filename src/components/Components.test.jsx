@@ -5,7 +5,7 @@ import Footer from './Footer'
 import TabBar from './TabBar'
 import StatsPanel from './StatsPanel'
 import ToastContainer from './ToastContainer'
-import { formatStatsSummary } from '../utils/textTools'
+import { formatStatsSummary, getTextStatistics } from '../utils/textTools'
 import { ToastProvider, useToast } from '../context/ToastContext'
 
 const ToastHarness = () => {
@@ -31,26 +31,37 @@ describe('shared components', () => {
   })
 
   it.each([
-    ['spaces only', '   ', 3, 0, 1],
-    ['LF only', '\n\n', 2, 0, 3],
-    ['CRLF only', '\r\n\r\n', 4, 0, 3],
-    ['bare CR only', '\r\r', 2, 0, 3],
-    ['Unicode line separator', 'A\u2028B', 3, 2, 2],
-    ['Unicode paragraph separator', 'A\u2029B', 3, 2, 2],
-    ['mixed separators with a trailing break', 'A\r\nB\rC\nD\u2028E\u2029F\u2028', 13, 6, 7],
-    ['ordinary multiline text', 'Hello world\nfrom DeHTML', 23, 4, 2],
-  ])('shows and copies matching statistics for %s', async (_, text, characters, words, lines) => {
+    ['', 0],
+    ['é', 2],
+    ['e\u0301', 3],
+    ['漢', 3],
+    ['😀', 4],
+  ])('counts the encoded bytes of %j without normalization', (text, expected) => {
+    expect(getTextStatistics(text).bytes).toBe(expected)
+  })
+
+  it.each([
+    ['emoji and combining marks', '😀e\u0301', 3, 1, 1, 7],
+    ['spaces only', '   ', 3, 0, 1, 3],
+    ['LF only', '\n\n', 2, 0, 3, 2],
+    ['CRLF only', '\r\n\r\n', 4, 0, 3, 4],
+    ['bare CR only', '\r\r', 2, 0, 3, 2],
+    ['Unicode line separator', 'A\u2028B', 3, 2, 2, 5],
+    ['Unicode paragraph separator', 'A\u2029B', 3, 2, 2, 5],
+    ['mixed separators with a trailing break', 'A\r\nB\rC\nD\u2028E\u2029F\u2028', 13, 6, 7, 19],
+    ['ordinary multiline text', 'Hello world\nfrom DeHTML', 23, 4, 2, 23],
+  ])('shows and copies matching statistics for %s', async (_, text, characters, words, lines, bytes) => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
     try {
       render(<ToastProvider><StatsPanel text={text} /></ToastProvider>)
-      for (const [label, value] of Object.entries({ Characters: characters, Words: words, Lines: lines })) {
+      for (const [label, value] of Object.entries({ Characters: characters, Words: words, Lines: lines, 'UTF-8 bytes': bytes })) {
         expect(screen.getByText(label).previousElementSibling.textContent).toBe(String(value))
       }
       await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Copy statistics' })))
       expect(writeText).toHaveBeenCalledExactlyOnceWith(
-        `Characters: ${characters}\nWords: ${words}\nLines: ${lines}`,
+        `Characters: ${characters}\nWords: ${words}\nLines: ${lines}\nUTF-8 bytes: ${bytes}`,
       )
     } finally {
       if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard)
@@ -61,21 +72,21 @@ describe('shared components', () => {
   it('has no statistics panel for empty text and formats zero counts', () => {
     render(<ToastProvider><StatsPanel text="" /></ToastProvider>)
     expect(screen.queryByRole('region', { name: 'HTML statistics' })).not.toBeInTheDocument()
-    expect(formatStatsSummary('')).toBe('Characters: 0\nWords: 0\nLines: 0')
+    expect(formatStatsSummary('')).toBe('Characters: 0\nWords: 0\nLines: 0\nUTF-8 bytes: 0')
   })
 
   it('counts Unicode code points for supplementary-plane emoji in StatsPanel and summary', () => {
     const { rerender } = render(<ToastProvider><StatsPanel text="abc" /></ToastProvider>)
-    expect(screen.getByText('3')).toBeInTheDocument()
-    expect(formatStatsSummary('abc')).toBe('Characters: 3\nWords: 1\nLines: 1')
+    expect(screen.getByText('Characters').previousElementSibling.textContent).toBe('3')
+    expect(formatStatsSummary('abc')).toBe('Characters: 3\nWords: 1\nLines: 1\nUTF-8 bytes: 3')
 
     rerender(<ToastProvider><StatsPanel text="A😀B" /></ToastProvider>)
-    expect(screen.getByText('3')).toBeInTheDocument()
-    expect(formatStatsSummary('A😀B')).toBe('Characters: 3\nWords: 1\nLines: 1')
+    expect(screen.getByText('Characters').previousElementSibling.textContent).toBe('3')
+    expect(formatStatsSummary('A😀B')).toBe('Characters: 3\nWords: 1\nLines: 1\nUTF-8 bytes: 6')
 
     rerender(<ToastProvider><StatsPanel text="😀🎉🚀" /></ToastProvider>)
-    expect(screen.getByText('3')).toBeInTheDocument()
-    expect(formatStatsSummary('😀🎉🚀')).toBe('Characters: 3\nWords: 1\nLines: 1')
+    expect(screen.getByText('Characters').previousElementSibling.textContent).toBe('3')
+    expect(formatStatsSummary('😀🎉🚀')).toBe('Characters: 3\nWords: 1\nLines: 1\nUTF-8 bytes: 12')
   })
 
   it('exposes toasts in a polite live region and announces new ones', () => {

@@ -2,15 +2,16 @@ const LINE_BREAK = /\r\n|[\r\n\u2028\u2029]/;
 
 export function getTextStatistics(text = '') {
   const characters = Array.from(text).length;
+  const bytes = new TextEncoder().encode(text).byteLength;
   const trimmed = text.trim();
   const words = trimmed ? trimmed.split(/\s+/).length : 0;
   const lines = text.length ? text.split(LINE_BREAK).length : 0;
-  return { characters, words, lines };
+  return { characters, words, lines, bytes };
 }
 
 export function formatStatsSummary(text = '') {
   const stats = getTextStatistics(text);
-  return `Characters: ${stats.characters}\nWords: ${stats.words}\nLines: ${stats.lines}`;
+  return `Characters: ${stats.characters}\nWords: ${stats.words}\nLines: ${stats.lines}\nUTF-8 bytes: ${stats.bytes}`;
 }
 
 function hasFinalNewline(value) {

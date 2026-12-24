@@ -37,7 +37,7 @@ describe('issue regression helpers', () => {
   });
 
   it('creates a copyable statistics summary', () => {
-    expect(formatStatsSummary('Hello world\nfrom DeHTML')).toBe('Characters: 23\nWords: 4\nLines: 2');
+    expect(formatStatsSummary('Hello world\nfrom DeHTML')).toBe('Characters: 23\nWords: 4\nLines: 2\nUTF-8 bytes: 23');
   });
 
   it('skips empty or non-string downloads without allocating a URL', () => {
@@ -123,6 +123,6 @@ describe('statistics copy', () => {
   it('copies the displayed character, word and line counts', async () => {
     renderWithToast(<StatsPanel text={'Hello world\nfrom DeHTML'} />);
     fireEvent.click(screen.getByRole('button',{name:'Copy statistics'}));
-    await waitFor(()=>expect(navigator.clipboard.writeText).toHaveBeenCalledWith('Characters: 23\nWords: 4\nLines: 2'));
+    await waitFor(()=>expect(navigator.clipboard.writeText).toHaveBeenCalledWith('Characters: 23\nWords: 4\nLines: 2\nUTF-8 bytes: 23'));
   });
 });
