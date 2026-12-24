@@ -22,6 +22,9 @@ const EncoderTool = () => {
   const [input, setInput] = useState('');
   const [output, setOutput] = useState('');
   const [mode, setMode] = useState('encode');
+  const isUrlComponent = mode.startsWith('url-');
+  const isEncoding = mode === 'encode' || mode === 'url-encode';
+  const operation = isEncoding ? 'encode' : 'decode';
 
   const changeMode = (nextMode) => {
     if (nextMode === mode) return;
@@ -57,15 +60,22 @@ const EncoderTool = () => {
   const handleProcess = () => {
     if (!input) { addToast('Please enter some text to process.', 'error'); return; }
     try {
-      if (isLineWhitespace(input)) {
+      if (isUrlComponent) {
+        setOutput(isEncoding ? encodeURIComponent(input) : decodeURIComponent(input));
+      } else if (isLineWhitespace(input)) {
         setOutput(input);
       } else {
         const div = document.createElement('div');
         if (mode === 'encode') { div.textContent = input; setOutput(div.innerHTML); }
         else { div.innerHTML = input; setOutput(div.textContent || div.innerText || ''); }
       }
-      addToast(mode === 'encode' ? 'Text encoded successfully!' : 'Text decoded successfully!', 'success');
-    } catch { addToast('Error processing text.', 'error'); }
+      addToast(isEncoding ? 'Text encoded successfully!' : 'Text decoded successfully!', 'success');
+    } catch {
+      setOutput('');
+      addToast(isUrlComponent
+        ? (isEncoding ? 'Cannot encode URL component: input contains invalid Unicode.' : 'Cannot decode URL component: malformed percent encoding or invalid UTF-8.')
+        : 'Error processing text.', 'error');
+    }
   };
   const handleCopy = async () => {
     if (!output) { addToast('No text to copy!', 'error'); return; }
@@ -74,7 +84,8 @@ const EncoderTool = () => {
   };
   const handleReset = () => { setInput(''); setOutput(''); addToast('Text areas cleared!', 'success'); };
   const handleDownload = () => {
-    if (downloadTextFile(output, mode === 'encode' ? 'encoded.html.txt' : 'decoded.txt')) addToast('Output downloaded.', 'success');
+    const filename = isUrlComponent ? (isEncoding ? 'encoded.url.txt' : 'decoded.txt') : (isEncoding ? 'encoded.html.txt' : 'decoded.txt');
+    if (downloadTextFile(output, filename)) addToast('Output downloaded.', 'success');
     else addToast('There is no output to download.', 'warning');
   };
 
@@ -83,11 +94,13 @@ const EncoderTool = () => {
       <div className={styles.actions} style={{ marginBottom: '0.5rem' }}>
         <button onClick={() => changeMode('encode')} className={mode === 'encode' ? styles.btnPrimary : styles.btnSecondary}>Encode HTML Entities</button>
         <button onClick={() => changeMode('decode')} className={mode === 'decode' ? styles.btnPrimary : styles.btnSecondary}>Decode HTML Entities</button>
+        <button onClick={() => changeMode('url-encode')} className={mode === 'url-encode' ? styles.btnPrimary : styles.btnSecondary}>Encode URL Component</button>
+        <button onClick={() => changeMode('url-decode')} className={mode === 'url-decode' ? styles.btnPrimary : styles.btnSecondary}>Decode URL Component</button>
       </div>
       <div className={styles.editorGrid}>
         <div className={styles.inputGroup}>
           <label className={styles.label} htmlFor="encoder-input">Input Text:</label>
-          <textarea id="encoder-input" value={normalizeLineEndings(input)} onChange={changeInput} onPaste={handlePaste} placeholder={`Paste your text to ${mode} here...`} className={styles.textarea} />
+          <textarea id="encoder-input" value={normalizeLineEndings(input)} onChange={changeInput} onPaste={handlePaste} placeholder={`Paste your text to ${operation} here...`} className={styles.textarea} />
         </div>
         <div className={styles.inputGroup}>
           <label className={styles.label} htmlFor="encoder-output">Output Text:</label>
@@ -95,7 +108,7 @@ const EncoderTool = () => {
         </div>
       </div>
       <div className={styles.actions}>
-        <button onClick={handleProcess} className={styles.btnPrimary}>{mode === 'encode' ? 'Encode' : 'Decode'}</button>
+        <button onClick={handleProcess} className={styles.btnPrimary}>{isEncoding ? 'Encode' : 'Decode'}</button>
         <button onClick={handleCopy} className={styles.btnSecondary}>Copy</button>
         <button onClick={handleReset} className={styles.btnOutline}>Reset</button>
         <button onClick={handleDownload} className={styles.btnSecondary} disabled={!output}>Download</button>

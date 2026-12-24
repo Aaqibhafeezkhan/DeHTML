@@ -60,6 +60,10 @@ Output: &lt;strong&gt;
 
 Spaces, tabs, and line breaks can be processed on their own. When pasting into the input (including inserting at the caret or replacing a selection), if the result contains only spaces, tabs, or line breaks, Copy and Download preserve pasted CRLF line endings even though the textarea displays them as normal line breaks.
 
+### Encode and decode URL components
+
+Choose **Encode URL Component** or **Decode URL Component**, then press **Encode** or **Decode**. These use JavaScript's `encodeURIComponent` and `decodeURIComponent` for a single component such as a query parameter value. For example, `café & tea` encodes to `caf%C3%A9%20%26%20tea` and decodes back. Spaces become `%20`; literal `+` signs are preserved when decoding. Malformed percent sequences and invalid UTF-8 show an error. HTML entity actions remain available separately.
+
 ### Compare text
 
 The Diff Viewer aligns matching lines in the original and modified inputs. It prefixes unchanged lines with two spaces, removed lines with `-`, and added lines with `+`. Use **Copy Diff** or **Download Diff** to get the same formatted result. A bracketed final newline marker appears when an ending line break is added or removed. **Ignore whitespace differences** treats Unicode spaces, including non-breaking and em spaces, like ordinary spaces for matching without changing the displayed or copied text. **Ignore blank lines** skips empty and whitespace-only lines independently of whitespace matching. The final newline marker still reflects the original inputs. Both the Diff Viewer and the Lines statistic recognize CRLF, CR, LF, and the Unicode line and paragraph separators (U+2028 and U+2029).
