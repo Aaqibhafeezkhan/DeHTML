@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useToast } from '../../context/ToastContext';
+import { formatJson } from '../../utils/formatJson';
 import { downloadTextFile } from '../../utils/downloadText';
 import styles from './ToolLayout.module.css';
 
@@ -114,6 +115,8 @@ function getPreservedSpans(tokens) {
 
 const FormatterTool = () => {
   const { addToast } = useToast();
+  const [mode, setMode] = useState('HTML');
+  const [error, setError] = useState('');
   const [input, setInput] = useState('');
   const [output, setOutput] = useState('');
   const [indentWidth, setIndentWidth] = useState(2);
@@ -155,9 +158,23 @@ const FormatterTool = () => {
   };
 
   const handleFormat = () => {
-    if (!input.trim()) { addToast('Please enter some HTML to format.', 'error'); return; }
-    try { setOutput(formatHtml(input)); addToast('HTML formatted successfully!', 'success'); }
-    catch { addToast('Error formatting HTML.', 'error'); }
+    setError('');
+    if (!input.trim()) {
+      setOutput('');
+      const message = `Please enter some ${mode} to format.`;
+      setError(mode === 'JSON' ? message : '');
+      addToast(message, 'error');
+      return;
+    }
+    try {
+      setOutput(mode === 'JSON' ? formatJson(input, indentWidth) : formatHtml(input));
+      addToast(`${mode} formatted successfully!`, 'success');
+    } catch (failure) {
+      setOutput('');
+      const message = mode === 'JSON' ? `Invalid JSON: ${failure.message}` : 'Error formatting HTML.';
+      setError(mode === 'JSON' ? message : '');
+      addToast(message, 'error');
+    }
   };
   const handleCopy = async () => {
     if (!output.trim()) { addToast('No text to copy!', 'error'); return; }
@@ -165,29 +182,34 @@ const FormatterTool = () => {
     catch { addToast('Failed to copy text.', 'error'); }
   };
   const handleDownload = () => {
-    if (downloadTextFile(output, 'formatted.html')) addToast('Formatted HTML downloaded.', 'success');
+    if (downloadTextFile(output, mode === 'JSON' ? 'formatted.json' : 'formatted.html')) addToast(`Formatted ${mode} downloaded.`, 'success');
     else addToast('There is no formatted output to download.', 'warning');
   };
-  const handleReset = () => { setInput(''); setOutput(''); addToast('Text areas cleared!', 'success'); };
+  const handleReset = () => { setInput(''); setOutput(''); setError(''); addToast('Text areas cleared!', 'success'); };
 
   return (
     <div className={styles.container}>
+      <fieldset className={styles.indentOptions}>
+        <legend className={styles.label}>Format mode</legend>
+        {['HTML', 'JSON'].map(value => <label key={value}><input type="radio" name="formatter-mode" checked={mode === value} onChange={() => { setMode(value); setOutput(''); setError(''); }} />{value}</label>)}
+      </fieldset>
       <div className={styles.editorGrid}>
         <div className={styles.inputGroup}>
-          <label className={styles.label} htmlFor="formatter-input">Input HTML:</label>
-          <textarea id="formatter-input" value={input} onChange={e => setInput(e.target.value)} placeholder="Paste your unformatted HTML here..." className={styles.textarea} />
+          <label className={styles.label} htmlFor="formatter-input">Input {mode}:</label>
+          <textarea id="formatter-input" value={input} onChange={e => { setInput(e.target.value); setError(''); setOutput(''); }} aria-invalid={!!error} aria-describedby={error ? 'formatter-error' : undefined} placeholder={`Paste your unformatted ${mode} here...`} className={styles.textarea} />
         </div>
         <div className={styles.inputGroup}>
-          <label className={styles.label} htmlFor="formatter-output">Formatted HTML:</label>
+          <label className={styles.label} htmlFor="formatter-output">Formatted {mode}:</label>
           <textarea id="formatter-output" value={output} readOnly placeholder="Formatted output will appear here..." className={styles.textarea} />
         </div>
       </div>
+      {error && <p id="formatter-error" role="alert">{error}</p>}
       <fieldset className={styles.indentOptions}>
         <legend className={styles.label}>Indentation</legend>
         {[2, 4, 'tabs'].map(width => <label key={width}><input type="radio" name="formatter-indent" checked={indentWidth === width} onChange={() => setIndentWidth(width)} />{width === 'tabs' ? 'Tabs' : width + ' spaces'}</label>)}
       </fieldset>
       <div className={styles.actions}>
-        <button onClick={handleFormat} className={styles.btnPrimary}>Format HTML</button>
+        <button onClick={handleFormat} className={styles.btnPrimary}>Format {mode}</button>
         <button onClick={handleCopy} className={styles.btnSecondary}>Copy</button>
         <button onClick={handleReset} className={styles.btnOutline}>Reset</button>
         <button onClick={handleDownload} className={styles.btnSecondary} disabled={!output}>Download</button>

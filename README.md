@@ -11,7 +11,7 @@ DeHTML is a browser-based toolkit for working with HTML and related web code. It
 | **Strip Tags** | Extracts readable text from pasted or locally imported HTML markup. The result also displays character, word, and line counts. Script and style contents are omitted. |
 | **Encode / Decode** | Converts text to HTML entities or decodes HTML markup/entities back to text. |
 | **Diff Viewer** | Compares two text inputs line by line and marks equal, removed, and added lines. |
-| **Formatter** | Adds indentation and line breaks to pasted HTML to make its structure easier to read. |
+| **Formatter** | Formats HTML or strict JSON with configurable indentation. |
 | **Minifier** | Compacts HTML, CSS, JavaScript, or strict JSON. |
 | **Previewer** | Renders pasted HTML, CSS, and JavaScript in a sandboxed iframe with a live preview. |
 
@@ -95,6 +95,8 @@ Input:
 ```html
 <div><p>Hello</p><img src="example.png"></div>
 ```
+
+Select **HTML** (the default) or **JSON** in the Formatter. JSON mode accepts objects, arrays and scalar values, rejects comments and trailing commas, and shows parse errors beside the input. It preserves original number and string tokens, including large numbers, Unicode and escape sequences, as well as key order and duplicate keys. JSON downloads use `formatted.json`. Switching modes or editing input clears previous output.
 
 The Formatter uses two spaces per level by default. Select **4 spaces** for a wider indent or **Tabs** for one tab per level. The formatter preserves spacing in inline text and adjacent inline elements and leaves the contents of preformatted, script, and style elements unchanged. Structural markup is still indented; the formatter does not inspect page CSS. Its output is a readability aid, not a standards-compliant HTML parser or formatter.
 
