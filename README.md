@@ -120,7 +120,9 @@ In CSS mode, the minifier compacts formatting outside quoted values and leaves t
 
 ### Preview HTML, CSS, and JavaScript
 
-The Previewer updates an iframe as you edit the input. For example, you can paste markup with a style block and a script:
+The Previewer updates an iframe as you edit the input. Use the **Preview width** selector to switch between Mobile (375px), Tablet (768px), and Desktop (1440px, the default). On narrower screens, scroll within the preview panel to inspect the full width; the scroll region is keyboard focusable. These presets change the preview width while keeping its height at 300px.
+
+For example, you can paste markup with a style block and a script:
 
 ```html
 <h1 id="title">Hello</h1>

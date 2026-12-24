@@ -45,6 +45,35 @@ describe('PreviewerTool', () => {
     expect(editor).toHaveValue(code)
   })
 
+  it('applies accessible viewport presets without resetting preview content or script controls', () => {
+    renderWithToast(<PreviewerTool />)
+    const editor = screen.getByRole('textbox')
+    const code = '<p>Responsive content</p><script>window.example = true</script>'
+    fireEvent.change(editor, { target: { value: code } })
+    const selector = screen.getByRole('combobox', { name: 'Preview width' })
+    expect(selector).toHaveValue('1440')
+    expect(screen.getByTitle('Preview')).toHaveStyle({ width: '1440px' })
+    const scrollRegion = screen.getByRole('region', { name: 'Scrollable preview' })
+    expect(scrollRegion).toHaveAttribute('tabindex', '0')
+    expect(scrollRegion).toHaveAccessibleDescription(/Scroll horizontally/)
+
+    for (const [name, width] of [['Mobile (375px)', '375'], ['Tablet (768px)', '768'], ['Desktop (1440px)', '1440']]) {
+      fireEvent.change(selector, { target: { value: width } })
+      expect(screen.getByRole('option', { name, selected: true })).toBeInTheDocument()
+      expect(screen.getByTitle('Preview')).toHaveStyle({ width: `${width}px` })
+      expect(screen.getByTitle('Preview')).toHaveAttribute('srcdoc', code)
+      expect(screen.getByTitle('Preview')).toHaveAttribute('sandbox', '')
+      expect(editor).toHaveValue(code)
+    }
+    fireEvent.click(screen.getByRole('checkbox', { name: /Enable script execution/ }))
+    fireEvent.change(selector, { target: { value: '375' } })
+    expect(screen.getByTitle('Preview')).toHaveAttribute('sandbox', 'allow-scripts')
+    expect(screen.getByTitle('Preview')).toHaveAttribute('srcdoc', code)
+    expect(screen.getByTitle('Preview')).toHaveAttribute('referrerpolicy', 'no-referrer')
+    expect(screen.getByTitle('Preview')).toHaveStyle({ width: '375px' })
+    expect(screen.getByRole('checkbox', { name: /Enable script execution/ })).toBeChecked()
+  })
+
   it('updates, clears and restores the demo', () => {
     renderWithToast(<PreviewerTool />)
     const editor = screen.getByRole('textbox')
