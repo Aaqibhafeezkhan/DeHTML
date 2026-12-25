@@ -332,6 +332,39 @@ describe('MinifierTool', () => {
     expect(screen.getByRole('button', { name: 'Download' })).toBeDisabled()
   })
 
+  describe('size change', () => {
+    const minify = (mode, input) => {
+      fireEvent.click(screen.getByRole('button', { name: `${mode} minification mode` }))
+      fireEvent.change(screen.getByLabelText(`Original ${mode} Code`), { target: { value: input } })
+      fireEvent.click(screen.getByRole('button', { name: 'Minify Code' }))
+    }
+
+    it.each([
+      ['HTML', '<p> <!-- ☃ -->hi</p>', 'Original 22 bytes, minified 10 bytes. Saved 12 bytes (54.5%).'],
+      ['CSS', 'a { color: red; }', 'Original 17 bytes, minified 13 bytes. Saved 4 bytes (23.5%).'],
+      ['JS', 'const x = "é";', 'Original 15 bytes, minified 13 bytes. Saved 2 bytes (13.3%).'],
+      ['JSON', '{ "a": 1 }', 'Original 10 bytes, minified 7 bytes. Saved 3 bytes (30.0%).'],
+      ['HTML', '<!-- only a comment -->', 'Original 23 bytes, minified 0 bytes. Saved 23 bytes (100.0%).'],
+    ])('is shown in a status region for %s', (mode, input, expected) => {
+      renderTool()
+      minify(mode, input)
+      expect(screen.getByText(expected)).toHaveAttribute('role', 'status')
+    })
+
+    it.each([
+      ['the input changes', () => fireEvent.change(screen.getByLabelText('Original CSS Code'), { target: { value: 'b { }' } })],
+      ['the mode changes', () => fireEvent.click(screen.getByRole('button', { name: 'JS minification mode' }))],
+      ['the tool is cleared', () => fireEvent.click(screen.getByRole('button', { name: 'Clear' }))],
+    ])('is removed when %s', (_name, act) => {
+      renderTool()
+      minify('CSS', 'a { color: red; }')
+      const status = screen.getByText(/^Original 17 bytes/)
+      act()
+      expect(status).toBeInTheDocument()
+      expect(status).toBeEmptyDOMElement()
+    })
+  })
+
   it('copies and clears output', async () => {
     renderTool()
     fireEvent.change(screen.getByPlaceholderText('Paste your HTML here...'), { target: { value: '<p>Hello</p>' } })

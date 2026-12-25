@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useToast } from '../../context/ToastContext';
 import { minifyHtmlSafely } from '../../utils/textTools';
 import { downloadTextFile } from '../../utils/downloadText';
+import { describeSizeChange } from '../../utils/sizeChange';
 import styles from './ToolLayout.module.css';
 
 const lineBreak = /[\n\r\u2028\u2029]/;
@@ -137,6 +138,7 @@ function minifyJavaScript(input) {
 export default function MinifierTool() {
   const [input, setInput] = useState('');
   const [output, setOutput] = useState('');
+  const [sizeChange, setSizeChange] = useState('');
   const [type, setType] = useState('html');
   const { addToast } = useToast();
 
@@ -144,11 +146,13 @@ export default function MinifierTool() {
     if (nextType === type) return;
     setType(nextType);
     setOutput('');
+    setSizeChange('');
   };
 
   const changeInput = (event) => {
     setInput(event.target.value);
     setOutput('');
+    setSizeChange('');
   };
 
   const handleMinify = () => {
@@ -168,10 +172,8 @@ export default function MinifierTool() {
       result = input.replace(/("(?:[^"\\]|\\.)*")|[ \t\r\n]+/g, '$1');
     }
     setOutput(result);
-    const originalSize = new Blob([input]).size;
-    const newSize = new Blob([result]).size;
-    const saved = originalSize ? ((originalSize - newSize) / originalSize * 100).toFixed(1) : '0.0';
-    addToast(`Minified successfully! Saved ${saved}%`, 'success');
+    setSizeChange(describeSizeChange(input, result));
+    addToast('Minified successfully!', 'success');
   };
 
   const handleCopy = async () => {
@@ -183,7 +185,7 @@ export default function MinifierTool() {
     if (downloadTextFile(output, `minified.${type === 'js' ? 'js' : type}`)) addToast('Minified output downloaded.', 'success');
     else addToast('There is no output to download.', 'warning');
   };
-  const handleClear = () => { setInput(''); setOutput(''); };
+  const handleClear = () => { setInput(''); setOutput(''); setSizeChange(''); };
 
   return (
     <div className={styles.container}>
@@ -212,6 +214,8 @@ export default function MinifierTool() {
         <div className={styles.inputGroup}>
           <label className={styles.label} htmlFor="minifier-output">Minified Result</label>
           <textarea id="minifier-output" className={styles.textarea} value={output} readOnly placeholder="Minified output will appear here..." />
+          {/* Always in the page, so that screen readers announce the text when it appears. */}
+          <p role="status">{sizeChange}</p>
         </div>
       </div>
     </div>
