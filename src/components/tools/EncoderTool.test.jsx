@@ -157,6 +157,78 @@ describe('EncoderTool', () => {
     })
   })
 
+  describe('URL components', () => {
+    const select = (operation) => fireEvent.click(screen.getByRole('button', { name: operation + ' URL Component' }))
+    const process = (operation) => fireEvent.click(screen.getByRole('button', { name: operation, exact: true }))
+
+    it.each([
+      ['a&b=c?d/e#f:+,%', 'a%26b%3Dc%3Fd%2Fe%23f%3A%2B%2C%25'],
+      ['hello world', 'hello%20world'],
+      ['café 日本語 😀', 'caf%C3%A9%20%E6%97%A5%E6%9C%AC%E8%AA%9E%20%F0%9F%98%80'],
+      ["AZaz09-_.!~*'()", "AZaz09-_.!~*'()"],
+      [' \t\n', '%20%09%0A'],
+    ])('encodes and round trips %j', (input, encoded) => {
+      renderTool()
+      select('Encode')
+      fireEvent.change(screen.getByLabelText('Input Text:'), { target: { value: input } })
+      process('Encode')
+      expect(screen.getByLabelText('Output Text:')).toHaveValue(encoded)
+      select('Decode')
+      expect(screen.getByLabelText('Output Text:')).toHaveValue('')
+      fireEvent.change(screen.getByLabelText('Input Text:'), { target: { value: encoded } })
+      process('Decode')
+      expect(screen.getByLabelText('Output Text:')).toHaveValue(input)
+    })
+
+    it('keeps plus signs literal and decodes just one layer', () => {
+      renderTool()
+      select('Decode')
+      fireEvent.change(screen.getByLabelText('Input Text:'), { target: { value: 'a+b%2520%26amp%3B' } })
+      process('Decode')
+      expect(screen.getByLabelText('Output Text:')).toHaveValue('a+b%20&amp;')
+    })
+
+    it.each(['%', '%2', '%GG', '%E0%A4%A', '%FF', '%ED%A0%80'])('reports malformed URL component %j', (input) => {
+      renderTool()
+      select('Decode')
+      fireEvent.change(screen.getByLabelText('Input Text:'), { target: { value: input } })
+      process('Decode')
+      expect(screen.getByText('Cannot decode URL component: malformed percent encoding or invalid UTF-8.')).toBeInTheDocument()
+      expect(screen.getByLabelText('Output Text:')).toHaveValue('')
+      expect(screen.getByRole('button', { name: 'Download' })).toBeDisabled()
+      expect(screen.queryByText('Text decoded successfully!')).not.toBeInTheDocument()
+    })
+
+    it('reports invalid Unicode when encoding', () => {
+      renderTool()
+      select('Encode')
+      fireEvent.change(screen.getByLabelText('Input Text:'), { target: { value: '\uD800' } })
+      process('Encode')
+      expect(screen.getByText('Cannot encode URL component: input contains invalid Unicode.')).toBeInTheDocument()
+      expect(screen.getByLabelText('Output Text:')).toHaveValue('')
+    })
+
+    it('copies and downloads URL output, and clears it when returning to HTML', async () => {
+      renderTool()
+      const filenames = []
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () {
+        filenames.push(this.download)
+      })
+      select('Encode')
+      fireEvent.change(screen.getByLabelText('Input Text:'), { target: { value: '<a>&' } })
+      process('Encode')
+      fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+      await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith('%3Ca%3E%26'))
+      fireEvent.click(screen.getByRole('button', { name: 'Download' }))
+      expect(filenames).toEqual(['encoded.url.txt'])
+      fireEvent.click(screen.getByRole('button', { name: 'Encode HTML Entities' }))
+      expect(screen.getByLabelText('Output Text:')).toHaveValue('')
+      expect(screen.getByRole('button', { name: 'Download' })).toBeDisabled()
+      process('Encode')
+      expect(screen.getByLabelText('Output Text:')).toHaveValue('&lt;a&gt;&amp;')
+    })
+  })
+
   it('handles empty input, copy and reset', async () => {
     renderTool()
     fireEvent.click(screen.getByRole('button', { name: 'Encode' }))
