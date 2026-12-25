@@ -172,4 +172,19 @@ describe('StripperTool', () => {
     await act(async () => { finish('<p>Late</p>') })
     expect(screen.getByLabelText('Input HTML:')).toHaveValue('')
   })
+
+  it('separates nested and empty table cells while preserving code whitespace', () => {
+    render(<TestWrapper initialInput={'<table><tr><th><strong>Name</strong></th><th></th><th>City</th></tr><tr><td><span>Ada</span> Lovelace</td><td></td><td>London</td></tr></table>'} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }));
+    act(() => vi.advanceTimersByTime(300));
+    expect(screen.getByTestId('output-value').textContent).toBe('Name\t\tCity\nAda Lovelace\t\tLondon');
+  });
+
+  it('keeps whitespace-sensitive code inside table cells intact', () => {
+    render(<TestWrapper initialInput={'<table><tr><td><code> a  b </code></td><td>x</td></tr></table>'} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }));
+    act(() => vi.advanceTimersByTime(300));
+    expect(screen.getByTestId('output-value').textContent).toBe(' a  b \tx');
+  });
+
 })

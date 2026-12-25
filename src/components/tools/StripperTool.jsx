@@ -41,6 +41,7 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
       }
       const block = !inWhitespaceSensitive && blockElements.has(node.nodeName);
       const preserve = inWhitespaceSensitive || whitespaceSensitive.has(node.nodeName);
+      const cell = !inWhitespaceSensitive && (node.nodeName === 'TD' || node.nodeName === 'TH');
       if (block) append('\n', false);
       const href = includeLinks && node.nodeName === 'A' ? node.getAttribute('href')?.trim() : '';
       const start = href ? runs.length : 0;
@@ -51,6 +52,7 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
         if (!label) append(href, preserve);
         else if (label !== href) append(' (' + href + ')', preserve);
       }
+      if (cell) append('\t', false);
       if (block) append('\n', false);
     };
     extract(temp);
