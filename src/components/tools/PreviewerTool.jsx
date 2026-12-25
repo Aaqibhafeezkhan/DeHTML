@@ -1,16 +1,26 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useToast } from '../../context/ToastContext';
 import { downloadTextFile } from '../../utils/downloadText';
 import styles from './ToolLayout.module.css';
 
 const MAX_PREVIEW_SIZE = 500000;
+const PREVIEW_DELAY_MS = 300;
 const EMPTY_PREVIEW = '<!doctype html><html lang="en"><body><p>Enter HTML to see a preview.</p></body></html>';
 const DEMO = '<h1>Hello Previewer!</h1>\n<style>\n  h1 { color: #ec4899; }\n</style>';
 
 export default function PreviewerTool() {
   const [code, setCode] = useState('');
+  const [renderedCode, setRenderedCode] = useState('');
+  const [autoPreview, setAutoPreview] = useState(true);
   const [scriptsEnabled, setScriptsEnabled] = useState(false);
   const { addToast } = useToast();
+
+  useEffect(() => {
+    if (!autoPreview) return undefined;
+    const timer = setTimeout(() => setRenderedCode(code), PREVIEW_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [autoPreview, code]);
+
   const handleDownload = () => {
     if (downloadTextFile(code, 'preview.html')) addToast('HTML downloaded.', 'success');
     else addToast('Enter HTML before downloading.', 'warning');
@@ -27,6 +37,26 @@ export default function PreviewerTool() {
         </div>
         <div className={styles.inputGroup}>
           <label className={styles.label}>Live Preview</label>
+          <label htmlFor="previewer-auto-update">
+            <input
+              id="previewer-auto-update"
+              type="checkbox"
+              checked={autoPreview}
+              onChange={event => setAutoPreview(event.target.checked)}
+              aria-describedby="previewer-auto-update-help"
+            />
+            Update preview automatically
+          </label>
+          <p id="previewer-auto-update-help" role="status">
+            {autoPreview
+              ? 'The preview updates shortly after you stop editing.'
+              : code === renderedCode
+                ? 'Automatic updates are paused. The preview matches the editor.'
+                : 'Automatic updates are paused. The editor has changes that are not in the preview yet.'}
+          </p>
+          {!autoPreview && (
+            <button type="button" onClick={() => setRenderedCode(code)} className={styles.btnSecondary}>Render Preview</button>
+          )}
           <label htmlFor="previewer-scripts-enabled">
             <input
               id="previewer-scripts-enabled"
@@ -45,7 +75,7 @@ export default function PreviewerTool() {
           <iframe
             key={scriptsEnabled ? 'scripts-enabled' : 'scripts-disabled'}
             style={{ flex: 1, width: '100%', height: '300px', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', background: 'white' }}
-            srcDoc={code || EMPTY_PREVIEW}
+            srcDoc={renderedCode || EMPTY_PREVIEW}
             title="Preview"
             sandbox={scriptsEnabled ? 'allow-scripts' : ''}
             referrerPolicy="no-referrer"

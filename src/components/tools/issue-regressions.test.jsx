@@ -92,7 +92,7 @@ describe('accessible tool interactions', () => {
     expect(screen.getByRole('tab',{name:'Two'})).toHaveAttribute('tabindex','-1');
   });
 
-  it('shows an accessible empty preview, preserves large input, and explains iframe behavior', () => {
+  it('shows an accessible empty preview, preserves large input, and explains iframe behavior', async () => {
     renderWithToast(<PreviewerTool />);
     expect(screen.getByText(/No preview input yet/)).toBeInTheDocument();
     expect(screen.getByText(/not an HTML sanitizer/)).toBeInTheDocument();
@@ -105,7 +105,7 @@ describe('accessible tool interactions', () => {
     expect(screen.getByTitle('Preview').getAttribute('sandbox')).not.toContain('allow-same-origin');
     const embedded = '<script>document.body.dataset.ready = "yes"</script><iframe src="https://example.test/embed"></iframe>';
     fireEvent.change(editor,{target:{value:embedded}});
-    expect(screen.getByTitle('Preview')).toHaveAttribute('srcdoc',embedded);
+    await waitFor(() => expect(screen.getByTitle('Preview')).toHaveAttribute('srcdoc',embedded));
   });
 
   it('shows a useful empty diff and does not reject empty input', () => {
