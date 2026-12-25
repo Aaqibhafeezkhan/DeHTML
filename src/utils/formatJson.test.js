@@ -15,7 +15,7 @@ describe('formatJson', () => {
   });
 
   it('preserves numeric precision, key order, duplicate keys and string tokens', () => {
-    const source = '{"9":9007199254740993,"2":1.234567890123456789,"same":1e400,"same":-0,"text":"雪 🌍"}';
+    const source = '{"9":9007199254740993,"2":1.234567890123456789,"same":1e400,"same":-0,"text":"雪 🌍","escaped":"comma, braces {} brackets [] colon : quote \\" backslash \\\\ newline \\n"}';
     const result = formatJson(source);
     expect(JSON.parse(result)).toEqual(JSON.parse(source));
     expect(result).toContain('9007199254740993');
