@@ -106,6 +106,9 @@ The Formatter uses two spaces per level by default. Select **4 spaces** for a wi
 
 Select **CSS** under **Language** to format a stylesheet instead. Rules, nested at-rules such as `@media` and `@supports`, and declarations are indented with the same setting, and comma-separated selectors go on separate lines. Strings, comments, URLs, escapes, and custom-property values are copied as written. An unclosed block, string, comment, or bracket, a stray closing brace, or a selector without a block shows an error with its line number instead of output. This is not a CSS validator: property names and values are not checked.
 
+
+Select **JSON** under **Language** to format strict JSON with the same indentation controls. Objects, arrays, and scalar values are supported. The formatter preserves original number and string tokens (including large numbers and escapes), key order, duplicate keys, and Unicode without a parse/stringify round trip. Comments and trailing commas are rejected. Invalid input produces an accessible parse error, and editing or changing modes clears stale output. JSON downloads use `formatted.json`.
+
 ### Minify code
 
 The Minifier offers separate HTML, CSS, JavaScript, and JSON modes. Switching modes keeps your input, but you need to minify again before copying or downloading a result. Editing the input also clears the previous result.
