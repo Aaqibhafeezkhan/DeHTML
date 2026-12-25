@@ -19,6 +19,21 @@ describe('StripperTool', () => {
 
   afterEach(() => vi.useRealTimers())
 
+  it.each([
+    ['<a href="https://example.org">A <b>site</b></a>', 'A site (https://example.org)'],
+    ['See <a href="/a">A</a> and <a href="/a">B</a>', 'See A (/a) and B (/a)'],
+    ['<a href="mailto:a@example.org">Email</a>', 'Email (mailto:a@example.org)'],
+    ['<a href="/empty"></a>', '/empty'],
+    ['<a href="/same">/same</a>', '/same'],
+    ['<a>Text</a><a href=" "> only</a>', 'Text only'],
+  ])('includes destinations only when requested: %s', (html, expected) => {
+    render(<TestWrapper initialInput={html} />)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include link destinations' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }))
+    act(() => vi.advanceTimersByTime(300))
+    expect(screen.getByTestId('output-value').textContent).toBe(expected)
+  })
+
   it('strips html asynchronously', async () => {
     render(<TestWrapper />)
     fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }))
