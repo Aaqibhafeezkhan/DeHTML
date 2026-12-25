@@ -120,7 +120,7 @@ In CSS mode, the minifier compacts formatting outside quoted values and leaves t
 
 ### Preview HTML, CSS, and JavaScript
 
-The Previewer updates an iframe as you edit the input. For example, you can paste markup with a style block and a script:
+The Previewer updates an iframe shortly after you stop editing the input. Clear **Update preview automatically** to pause updates, then select **Render Preview** to apply the current source. Pausing never changes the editor contents. For example, you can paste markup with a style block and a script:
 
 ```html
 <h1 id="title">Hello</h1>

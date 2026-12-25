@@ -1,12 +1,18 @@
-import { render, screen, fireEvent } from '@testing-library/react'
-import { describe, it, expect } from 'vitest'
+import { act, render, screen, fireEvent } from '@testing-library/react'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import { ToastProvider } from '../../context/ToastContext'
 import ToastContainer from '../ToastContainer'
 
 const renderWithToast = child => render(<ToastProvider>{child}<ToastContainer /></ToastProvider>)
 import PreviewerTool from './PreviewerTool'
 
+const DELAY = 300
+const advance = ms => act(() => vi.advanceTimersByTime(ms))
+
 describe('PreviewerTool', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
   it('renders an accessible empty preview by default', () => {
     renderWithToast(<PreviewerTool />)
     expect(screen.getByRole('textbox')).toHaveValue('')
@@ -26,6 +32,7 @@ describe('PreviewerTool', () => {
     const editor = screen.getByRole('textbox')
     const code = '<h1 id="t">Hi</h1><script>document.getElementById("t").textContent = "ran"</script>'
     fireEvent.change(editor, { target: { value: code } })
+    advance(DELAY)
     expect(screen.getByTitle('Preview')).toHaveAttribute('sandbox', '')
     expect(screen.getByTitle('Preview')).toHaveAttribute('srcdoc', code)
 
@@ -54,5 +61,80 @@ describe('PreviewerTool', () => {
     expect(editor).toHaveValue('')
     fireEvent.click(screen.getByRole('button', { name: 'Load Demo' }))
     expect(editor).toHaveValue('<h1>Hello Previewer!</h1>\n<style>\n  h1 { color: #ec4899; }\n</style>')
+  })
+
+  describe('render scheduling', () => {
+    const EMPTY = /Enter HTML to see a preview/
+    const type = value => fireEvent.change(screen.getByRole('textbox'), { target: { value } })
+    const srcDoc = () => screen.getByTitle('Preview').getAttribute('srcdoc')
+    const autoToggle = () => screen.getByRole('checkbox', { name: 'Update preview automatically' })
+
+    it('renders only the last value of a burst of edits', () => {
+      renderWithToast(<PreviewerTool />)
+      expect(autoToggle()).toBeChecked()
+      expect(screen.queryByRole('button', { name: 'Render Preview' })).not.toBeInTheDocument()
+      for (const value of ['<p>1', '<p>12', '<p>123']) {
+        type(value)
+        advance(DELAY - 1)
+        expect(srcDoc()).toMatch(EMPTY)
+      }
+      advance(1)
+      expect(srcDoc()).toBe('<p>123')
+    })
+
+    it('renders the latest input on request while automatic updates are paused', () => {
+      renderWithToast(<PreviewerTool />)
+      type('<p>First</p>')
+      advance(DELAY)
+      fireEvent.click(autoToggle())
+      expect(screen.getByText(/The preview matches the editor/)).toBeInTheDocument()
+
+      const latest = '<p>Second</p>\n  <!-- kept as typed -->\n'
+      type(latest)
+      advance(DELAY * 10)
+      expect(srcDoc()).toBe('<p>First</p>')
+      expect(screen.getByRole('textbox')).toHaveValue(latest)
+      expect(screen.getByText(/changes that are not in the preview yet/)).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Render Preview' }))
+      expect(srcDoc()).toBe(latest)
+      expect(screen.getByRole('textbox')).toHaveValue(latest)
+      expect(screen.getByText(/The preview matches the editor/)).toBeInTheDocument()
+    })
+
+    it('cancels a pending update when paused and catches up when resumed', () => {
+      renderWithToast(<PreviewerTool />)
+      type('<p>Pending</p>')
+      advance(DELAY - 1)
+      fireEvent.click(autoToggle())
+      advance(DELAY * 10)
+      expect(srcDoc()).toMatch(EMPTY)
+      expect(screen.getByRole('textbox')).toHaveValue('<p>Pending</p>')
+
+      fireEvent.click(autoToggle())
+      expect(srcDoc()).toMatch(EMPTY)
+      advance(DELAY)
+      expect(srcDoc()).toBe('<p>Pending</p>')
+      expect(screen.getByRole('textbox')).toHaveValue('<p>Pending</p>')
+    })
+
+    it('does not apply paused edits when script execution is toggled', () => {
+      renderWithToast(<PreviewerTool />)
+      type('<p>Shown</p>')
+      advance(DELAY)
+      fireEvent.click(autoToggle())
+      type('<p>Not rendered</p>')
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Enable script execution' }))
+      expect(screen.getByTitle('Preview')).toHaveAttribute('sandbox', 'allow-scripts')
+      expect(srcDoc()).toBe('<p>Shown</p>')
+    })
+
+    it('clears the pending update on unmount', () => {
+      const { unmount } = render(<ToastProvider><PreviewerTool /></ToastProvider>)
+      type('<p>Pending</p>')
+      expect(vi.getTimerCount()).toBe(1)
+      unmount()
+      expect(vi.getTimerCount()).toBe(0)
+    })
   })
 })
