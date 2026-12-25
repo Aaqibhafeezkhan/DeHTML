@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { ToastProvider } from '../../context/ToastContext'
+import App from '../../App'
 import DiffTool from './DiffTool'
 import EncoderTool from './EncoderTool'
 import FormatterTool from './FormatterTool'
@@ -86,5 +87,49 @@ describe('tool controls have accessible names', () => {
     expect(screen.getByTitle('Preview')).toHaveAttribute('title', 'Preview')
     expect(screen.getByRole('button', { name: 'Clear Editor' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Load Demo' })).toBeInTheDocument()
+  })
+})
+
+describe('tool tabs are linked to their panels', () => {
+  it('gives every tab an id and aria-controls, and links the selected tab to the tabpanel', () => {
+    render(<App />)
+
+    screen.getAllByRole('tab').forEach((tab) => {
+      expect(tab).toHaveAttribute('id')
+      expect(tab).toHaveAttribute('aria-controls')
+    })
+
+    const selected = screen.getByRole('tab', { selected: true })
+    const panel = screen.getByRole('tabpanel')
+    expect(panel).toHaveAttribute('id', selected.getAttribute('aria-controls'))
+    expect(panel).toHaveAttribute('aria-labelledby', selected.id)
+  })
+
+  it('moves the tabpanel link when another tab is selected', () => {
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Diff Viewer' }))
+
+    const selected = screen.getByRole('tab', { selected: true })
+    const panel = screen.getByRole('tabpanel')
+    expect(panel).toHaveAttribute('id', 'panel-diff')
+    expect(panel).toHaveAttribute('aria-labelledby', selected.id)
+  })
+
+  it('resolves every tab aria-controls to exactly one tabpanel', () => {
+    render(<App />)
+
+    const tabs = screen.getAllByRole('tab')
+    const panels = screen.getAllByRole('tabpanel', { hidden: true })
+    expect(tabs.length).toBeGreaterThan(0)
+    expect(panels).toHaveLength(tabs.length)
+
+    tabs.forEach((tab) => {
+      const matches = panels.filter((panel) => panel.id === tab.getAttribute('aria-controls'))
+      expect(matches).toHaveLength(1)
+      expect(matches[0]).toHaveAttribute('aria-labelledby', tab.id)
+    })
+
+    expect(screen.getAllByRole('tabpanel')).toHaveLength(1)
   })
 })

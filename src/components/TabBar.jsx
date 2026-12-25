@@ -20,6 +20,8 @@ const TabBar = ({ tabs, active, onChange }) => {
       {tabs.map((tab, index) => (
         <button
           key={tab.id}
+          id={`tab-${tab.id}`}
+          aria-controls={`panel-${tab.id}`}
           type="button"
           role="tab"
           aria-selected={active === tab.id}
