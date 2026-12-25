@@ -1,5 +1,6 @@
 .statsPanel {
   display: flex;
+  flex-wrap: wrap;
   gap: 2.5rem;
   justify-content: center;
   margin-top: 2rem;

@@ -6,7 +6,7 @@ import styles from './StatsPanel.module.css';
 const StatsPanel = ({ text }) => {
   const { addToast } = useToast();
   if (!text) return null;
-  const { characters, words, lines } = getTextStatistics(text);
+  const { characters, words, lines, bytes } = getTextStatistics(text);
 
   const copySummary = async () => {
     try {
@@ -24,6 +24,8 @@ const StatsPanel = ({ text }) => {
       <div className={styles.statItem}><div className={styles.statValue}>{words}</div><div className={styles.statLabel}>Words</div></div>
       <div className={styles.divider}></div>
       <div className={styles.statItem}><div className={styles.statValue}>{lines}</div><div className={styles.statLabel}>Lines</div></div>
+      <div className={styles.divider}></div>
+      <div className={styles.statItem}><div className={styles.statValue}>{bytes}</div><div className={styles.statLabel}>UTF-8 bytes</div></div>
       <button type="button" className={styles.copyButton} onClick={copySummary}>Copy statistics</button>
     </section>
   );
