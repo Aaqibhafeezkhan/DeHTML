@@ -57,3 +57,39 @@
   background: white; /* Preview is usually web-default white */
   box-shadow: inset 0 2px 4px rgba(0,0,0,0.05);
 }
+
+
+/* Keep fixed device widths inside the preview panel, including on narrow screens. */
+.editorGrid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.previewPanel {
+  min-width: 0;
+}
+
+.viewport {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.viewport:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.frame {
+  display: block;
+  box-sizing: content-box;
+  max-width: none;
+  height: 300px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: white;
+}
+
+@media (max-width: 768px) {
+  .editorGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
