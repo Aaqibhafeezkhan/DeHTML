@@ -21,7 +21,7 @@ describe('Formatter JSON mode', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Tabs' }));
     format('{"nested":["雪 🌍",9007199254740993]}');
     const output = screen.getByLabelText('Formatted JSON:');
-    expect(output).toHaveValue('{\\n\\t"nested": [\\n\\t\\t"雪 🌍",\\n\\t\\t9007199254740993\\n\\t]\\n}');
+    expect(output).toHaveValue('{\n\t"nested": [\n\t\t"雪 🌍",\n\t\t9007199254740993\n\t]\n}');
     fireEvent.click(screen.getByRole('button', { name: 'Download' }));
     expect(downloadTextFile).toHaveBeenCalledWith(output.value, 'formatted.json');
   });
