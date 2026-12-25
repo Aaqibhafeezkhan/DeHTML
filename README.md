@@ -11,7 +11,7 @@ DeHTML is a browser-based toolkit for working with HTML and related web code. It
 | **Strip Tags** | Extracts readable text from pasted or locally imported HTML markup. The result also displays character, word, and line counts. Script and style contents are omitted. |
 | **Encode / Decode** | Converts text to HTML entities or decodes HTML markup/entities back to text. |
 | **Diff Viewer** | Compares two text inputs line by line and marks equal, removed, and added lines. |
-| **Formatter** | Adds indentation and line breaks to pasted HTML to make its structure easier to read. |
+| **Formatter** | Adds indentation and line breaks to pasted HTML or CSS to make its structure easier to read. |
 | **Minifier** | Compacts HTML, CSS, JavaScript, or strict JSON. |
 | **Previewer** | Renders pasted HTML, CSS, and JavaScript in a sandboxed iframe with a live preview. |
 
@@ -98,6 +98,8 @@ Input:
 
 The Formatter uses two spaces per level by default. Select **4 spaces** for a wider indent or **Tabs** for one tab per level. The formatter preserves spacing in inline text and adjacent inline elements and leaves the contents of preformatted, script, and style elements unchanged. Structural markup is still indented; the formatter does not inspect page CSS. Its output is a readability aid, not a standards-compliant HTML parser or formatter.
 
+Select **CSS** under **Language** to format a stylesheet instead. Rules, nested at-rules such as `@media` and `@supports`, and declarations are indented with the same setting, and comma-separated selectors go on separate lines. Strings, comments, URLs, escapes, and custom-property values are copied as written. An unclosed block, string, comment, or bracket, a stray closing brace, or a selector without a block shows an error with its line number instead of output. This is not a CSS validator: property names and values are not checked.
+
 ### Minify code
 
 The Minifier offers separate HTML, CSS, JavaScript, and JSON modes. Switching modes keeps your input, but you need to minify again before copying or downloading a result. Editing the input also clears the previous result.
@@ -136,7 +138,7 @@ The Previewer updates an iframe as you edit the input. For example, you can past
 
 - **Input:** The tools work with text pasted into their editors. The current application does not provide file upload or import workflows.
 - **HTML parsing:** Strip Tags and Encode / Decode use the browser's DOM APIs. Their output follows browser parsing and text extraction behavior; they are not HTML validators.
-- **Formatting:** The Formatter uses lightweight tag-based indentation. It does not implement the full HTML parsing specification, so complex or malformed markup may not be formatted as expected.
+- **Formatting:** The Formatter uses lightweight tag-based indentation for HTML. It does not implement the full HTML parsing specification, so complex or malformed markup may not be formatted as expected.
 - **Diffing:** The Diff Viewer aligns matching lines around edits. For very large changed sections it uses a faster look-ahead that can show extra changes. It does not interpret syntax or mark moves separately.
 - **Minification:** HTML mode removes comments and drops whitespace-only gaps between tags when at least one is a recognized block element. It preserves gaps between inline tags, text containing non-whitespace characters, and whitespace within `<pre>`, `<code>`, and `<textarea>`. CSS and JavaScript modes remain lightweight text transformations and are not production-grade syntax-aware minifiers. Review output before use.
 - **Preview security:** Previewed markup is not sanitized. Scripts in the input execute inside an iframe with the `allow-scripts` sandbox permission. The sandbox does not grant same-origin access, but this tool is not a security boundary for untrusted content or a general-purpose HTML sanitizer. Only preview content you trust.

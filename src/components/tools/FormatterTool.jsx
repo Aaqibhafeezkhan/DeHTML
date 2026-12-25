@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useToast } from '../../context/ToastContext';
 import { downloadTextFile } from '../../utils/downloadText';
+import { formatCss } from '../../utils/formatCss';
 import styles from './ToolLayout.module.css';
 
 function getRawTextTag(token) {
@@ -114,6 +115,7 @@ function getPreservedSpans(tokens) {
 
 const FormatterTool = () => {
   const { addToast } = useToast();
+  const [mode, setMode] = useState('HTML');
   const [input, setInput] = useState('');
   const [output, setOutput] = useState('');
   const [indentWidth, setIndentWidth] = useState(2);
@@ -154,10 +156,17 @@ const FormatterTool = () => {
     return lines.join('\n');
   };
 
+  const changeMode = next => { setMode(next); setOutput(''); };
+
   const handleFormat = () => {
-    if (!input.trim()) { addToast('Please enter some HTML to format.', 'error'); return; }
-    try { setOutput(formatHtml(input)); addToast('HTML formatted successfully!', 'success'); }
-    catch { addToast('Error formatting HTML.', 'error'); }
+    if (!input.trim()) { addToast(`Please enter some ${mode} to format.`, 'error'); return; }
+    try {
+      setOutput(mode === 'CSS' ? formatCss(input, indent(1)) : formatHtml(input));
+      addToast(`${mode} formatted successfully!`, 'success');
+    } catch (error) {
+      setOutput('');
+      addToast(mode === 'CSS' ? `Invalid CSS: ${error.message}` : 'Error formatting HTML.', 'error');
+    }
   };
   const handleCopy = async () => {
     if (!output.trim()) { addToast('No text to copy!', 'error'); return; }
@@ -165,20 +174,24 @@ const FormatterTool = () => {
     catch { addToast('Failed to copy text.', 'error'); }
   };
   const handleDownload = () => {
-    if (downloadTextFile(output, 'formatted.html')) addToast('Formatted HTML downloaded.', 'success');
+    if (downloadTextFile(output, `formatted.${mode.toLowerCase()}`)) addToast(`Formatted ${mode} downloaded.`, 'success');
     else addToast('There is no formatted output to download.', 'warning');
   };
   const handleReset = () => { setInput(''); setOutput(''); addToast('Text areas cleared!', 'success'); };
 
   return (
     <div className={styles.container}>
+      <fieldset className={styles.indentOptions}>
+        <legend className={styles.label}>Language</legend>
+        {['HTML', 'CSS'].map(language => <label key={language}><input type="radio" name="formatter-mode" checked={mode === language} onChange={() => changeMode(language)} />{language}</label>)}
+      </fieldset>
       <div className={styles.editorGrid}>
         <div className={styles.inputGroup}>
-          <label className={styles.label} htmlFor="formatter-input">Input HTML:</label>
-          <textarea id="formatter-input" value={input} onChange={e => setInput(e.target.value)} placeholder="Paste your unformatted HTML here..." className={styles.textarea} />
+          <label className={styles.label} htmlFor="formatter-input">Input {mode}:</label>
+          <textarea id="formatter-input" value={input} onChange={e => setInput(e.target.value)} placeholder={`Paste your unformatted ${mode} here...`} className={styles.textarea} />
         </div>
         <div className={styles.inputGroup}>
-          <label className={styles.label} htmlFor="formatter-output">Formatted HTML:</label>
+          <label className={styles.label} htmlFor="formatter-output">Formatted {mode}:</label>
           <textarea id="formatter-output" value={output} readOnly placeholder="Formatted output will appear here..." className={styles.textarea} />
         </div>
       </div>
@@ -187,7 +200,7 @@ const FormatterTool = () => {
         {[2, 4, 'tabs'].map(width => <label key={width}><input type="radio" name="formatter-indent" checked={indentWidth === width} onChange={() => setIndentWidth(width)} />{width === 'tabs' ? 'Tabs' : width + ' spaces'}</label>)}
       </fieldset>
       <div className={styles.actions}>
-        <button onClick={handleFormat} className={styles.btnPrimary}>Format HTML</button>
+        <button onClick={handleFormat} className={styles.btnPrimary}>Format {mode}</button>
         <button onClick={handleCopy} className={styles.btnSecondary}>Copy</button>
         <button onClick={handleReset} className={styles.btnOutline}>Reset</button>
         <button onClick={handleDownload} className={styles.btnSecondary} disabled={!output}>Download</button>
