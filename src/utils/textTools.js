@@ -21,7 +21,8 @@ function getLines(value, ignoreBlankLines) {
   if (value === '') return [];
   const lines = value.split(LINE_BREAK);
   if (hasFinalNewline(value)) lines.pop();
-  return ignoreBlankLines ? lines.filter(line => /[^\p{White_Space}]/u.test(line)) : lines;
+  const numbered = lines.map((text, index) => ({ text, number: index + 1 }));
+  return ignoreBlankLines ? numbered.filter(line => /[^\p{White_Space}]/u.test(line.text)) : numbered;
 }
 
 function normalizeLine(line, ignoreWhitespace) {
@@ -33,17 +34,20 @@ const MAX_DIFF_CELLS = 1_000_000;
 export function computeTextDiff(original, modified, ignoreWhitespace = false, ignoreBlankLines = false) {
   const before = getLines(original, ignoreBlankLines);
   const after = getLines(modified, ignoreBlankLines);
-  const beforeKeys = before.map(line => normalizeLine(line, ignoreWhitespace));
-  const afterKeys = after.map(line => normalizeLine(line, ignoreWhitespace));
+  const beforeKeys = before.map(line => normalizeLine(line.text, ignoreWhitespace));
+  const afterKeys = after.map(line => normalizeLine(line.text, ignoreWhitespace));
   const result = [];
+  // Line numbers refer to the source inputs; null means the row has no line on that side.
+  const pushEqual = (left, right) => result.push({ type: 'equal', text: left.text, originalLine: left.number, modifiedLine: right.number });
+  const pushRemoved = line => result.push({ type: 'removed', text: line.text, originalLine: line.number, modifiedLine: null });
+  const pushAdded = line => result.push({ type: 'added', text: line.text, originalLine: null, modifiedLine: line.number });
   let i = 0;
   let j = 0;
   let beforeEnd = before.length;
   let afterEnd = after.length;
 
   while (i < beforeEnd && j < afterEnd && beforeKeys[i] === afterKeys[j]) {
-    result.push({ type: 'equal', text: before[i++] });
-    j += 1;
+    pushEqual(before[i++], after[j++]);
   }
   while (beforeEnd > i && afterEnd > j && beforeKeys[beforeEnd - 1] === afterKeys[afterEnd - 1]) {
     beforeEnd -= 1;
@@ -72,35 +76,39 @@ export function computeTextDiff(original, modified, ignoreWhitespace = false, ig
 
   while (i < beforeEnd || j < afterEnd) {
     if (i === beforeEnd) {
-      result.push({ type: 'added', text: after[j++] });
+      pushAdded(after[j++]);
     } else if (j === afterEnd) {
-      result.push({ type: 'removed', text: before[i++] });
+      pushRemoved(before[i++]);
     } else if (beforeKeys[i] === afterKeys[j]) {
-      result.push({ type: 'equal', text: before[i++] });
-      j += 1;
+      pushEqual(before[i++], after[j++]);
     } else if (lengths) {
       const at = (i - beforeStart) * stride + j - afterStart;
       if (lengths[at + 1] > lengths[at + stride]) {
-        result.push({ type: 'added', text: after[j++] });
+        pushAdded(after[j++]);
       } else {
-        result.push({ type: 'removed', text: before[i++] });
+        pushRemoved(before[i++]);
       }
     } else if (j + 1 < afterEnd && beforeKeys[i] === afterKeys[j + 1]) {
-      result.push({ type: 'added', text: after[j++] });
+      pushAdded(after[j++]);
     } else {
-      result.push({ type: 'removed', text: before[i++] });
+      pushRemoved(before[i++]);
       if (i === beforeEnd || beforeKeys[i] !== afterKeys[j]) {
-        result.push({ type: 'added', text: after[j++] });
+        pushAdded(after[j++]);
       }
     }
   }
-  for (let suffix = beforeEnd; suffix < before.length; suffix += 1) {
-    result.push({ type: 'equal', text: before[suffix] });
+  for (let suffix = 0; beforeEnd + suffix < before.length; suffix += 1) {
+    pushEqual(before[beforeEnd + suffix], after[afterEnd + suffix]);
   }
   const beforeEndsWithNewline = hasFinalNewline(original);
   const afterEndsWithNewline = hasFinalNewline(modified);
   if (beforeEndsWithNewline !== afterEndsWithNewline) {
-    result.push({ type: 'eof', text: afterEndsWithNewline ? 'Final newline added' : 'Final newline removed' });
+    result.push({
+      type: 'eof',
+      text: afterEndsWithNewline ? 'Final newline added' : 'Final newline removed',
+      originalLine: null,
+      modifiedLine: null,
+    });
   }
   return result;
 }

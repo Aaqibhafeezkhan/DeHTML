@@ -6,9 +6,10 @@ import TabBar from '../TabBar';
 import StatsPanel from '../StatsPanel';
 import DiffTool from './DiffTool';
 import PreviewerTool from './PreviewerTool';
-import { computeTextDiff, formatStatsSummary, minifyHtmlSafely } from '../../utils/textTools';
+import { computeTextDiff as computeNumberedDiff, formatStatsSummary, minifyHtmlSafely } from '../../utils/textTools';
 import { downloadTextFile } from '../../utils/downloadText';
 
+const computeTextDiff = (...args) => computeNumberedDiff(...args).map(({ type, text }) => ({ type, text }));
 const renderWithToast = child => render(<ToastProvider>{child}<ToastContainer /></ToastProvider>);
 
 describe('issue regression helpers', () => {

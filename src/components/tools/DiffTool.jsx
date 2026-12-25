@@ -10,6 +10,11 @@ function formatDiffLine(line) {
   return prefix + line.text;
 }
 
+function getGutterWidth(lines) {
+  const largest = lines.reduce((max, line) => Math.max(max, line.originalLine ?? 0, line.modifiedLine ?? 0), 0);
+  return `${Math.max(4, String(largest).length)}ch`;
+}
+
 const DiffTool = () => {
   const { addToast } = useToast();
   const [text1, setText1] = useState('');
@@ -72,11 +77,21 @@ const DiffTool = () => {
       {diffResult !== null && (
         <div className={styles.resultArea} role="region" aria-labelledby="diff-output-heading">
           <h3 id="diff-output-heading" className={styles.label} style={{ marginBottom: '1rem' }}>Difference Output:</h3>
-          {diffResult.length === 0 ? <p role="status">No differences found.</p> : diffResult.map((line, idx) => (
-            <div key={idx} className={`${styles.diffLine} ${line.type === 'added' ? styles.diffAdded : line.type === 'removed' ? styles.diffRemoved : styles.diffEqual}`}>
-              {formatDiffLine(line)}
+          {diffResult.length === 0 ? <p role="status">No differences found.</p> : (
+            <div style={{ '--diff-gutter-width': getGutterWidth(diffResult) }}>
+              <div className={`${styles.diffLine} ${styles.diffEqual}`} aria-hidden="true">
+                <span className={styles.diffGutter} title="Original line number">Orig</span>
+                <span className={styles.diffGutter} title="Modified line number">Mod</span>
+              </div>
+              {diffResult.map((line, idx) => (
+                <div key={idx} className={`${styles.diffLine} ${line.type === 'added' ? styles.diffAdded : line.type === 'removed' ? styles.diffRemoved : styles.diffEqual}`}>
+                  <span className={styles.diffGutter} aria-hidden="true">{line.originalLine}</span>
+                  <span className={styles.diffGutter} aria-hidden="true">{line.modifiedLine}</span>
+                  <span className={styles.diffText}>{formatDiffLine(line)}</span>
+                </div>
+              ))}
             </div>
-          ))}
+          )}
         </div>
       )}
     </div>

@@ -151,11 +151,38 @@
 }
 
 .diffLine {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
   padding: 0.25rem 0.5rem;
   border-radius: 4px;
   margin-bottom: 2px;
   white-space: pre-wrap;
   font-size: 0.85rem;
+}
+
+/* Line numbers stay out of manual text selections, like the copied diff. */
+.diffGutter {
+  flex: 0 0 var(--diff-gutter-width, 4ch);
+  text-align: right;
+  user-select: none;
+}
+
+.diffText {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .diffLine {
+    gap: 0.4rem;
+    padding-inline: 0.25rem;
+  }
+
+  .diffGutter {
+    font-size: 0.7rem;
+  }
 }
 
 .diffAdded {

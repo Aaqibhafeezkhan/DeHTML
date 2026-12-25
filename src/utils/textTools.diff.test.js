@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { computeTextDiff } from './textTools';
+import { computeTextDiff as computeNumberedDiff } from './textTools';
+
+// Alignment tests compare row types and text; line numbers have their own suite below.
+const computeTextDiff = (...args) => computeNumberedDiff(...args).map(({ type, text }) => ({ type, text }));
 
 const equal = text => ({ type: 'equal', text });
 const added = text => ({ type: 'added', text });
@@ -125,5 +128,54 @@ describe('ignoring blank lines', () => {
     expect(computeTextDiff(left, right, true)).toEqual([equal('  a  b'), removed(''), equal('c')]);
     expect(computeTextDiff(left, right, false, true)).toContainEqual(removed('  a  b'));
     expect(computeTextDiff(left, right, true, true)).toEqual([equal('  a  b'), equal('c')]);
+  });
+});
+
+describe('source line numbers', () => {
+  const positions = (...args) => computeNumberedDiff(...args)
+    .map(line => [line.type, line.originalLine, line.modifiedLine]);
+
+  it('advances only the modified side for insertions', () => {
+    expect(positions('a\nb', 'a\nnew 1\nnew 2\nb')).toEqual([
+      ['equal', 1, 1], ['added', null, 2], ['added', null, 3], ['equal', 2, 4],
+    ]);
+  });
+
+  it('advances only the original side for deletions', () => {
+    expect(positions('a\nold 1\nold 2\nb', 'a\nb')).toEqual([
+      ['equal', 1, 1], ['removed', 2, null], ['removed', 3, null], ['equal', 4, 2],
+    ]);
+  });
+
+  it('numbers replacements and the equal lines between them', () => {
+    expect(positions('start\nold a\nkeep\nold b\nend', 'start\nnew a\nnew b\nkeep\nnew c\nend')).toEqual([
+      ['equal', 1, 1], ['removed', 2, null], ['added', null, 2], ['added', null, 3],
+      ['equal', 3, 4], ['removed', 4, null], ['added', null, 5], ['equal', 5, 6],
+    ]);
+  });
+
+  it('handles empty inputs on either side', () => {
+    expect(positions('', '')).toEqual([]);
+    expect(positions('', 'a\nb')).toEqual([['added', null, 1], ['added', null, 2]]);
+    expect(positions('a\nb', '')).toEqual([['removed', 1, null], ['removed', 2, null]]);
+  });
+
+  it('does not assign a source line to final-newline markers', () => {
+    expect(positions('a', 'a\n')).toEqual([['equal', 1, 1], ['eof', null, null]]);
+    expect(positions('a\n', 'a')).toEqual([['equal', 1, 1], ['eof', null, null]]);
+  });
+
+  it('keeps source positions when blank lines are ignored', () => {
+    expect(positions('a\n\n\nb\nold', '\na\nb\n\nnew', false, true)).toEqual([
+      ['equal', 1, 2], ['equal', 4, 3], ['removed', 5, null], ['added', null, 5],
+    ]);
+  });
+
+  it('numbers every source line once in the large-input fallback', () => {
+    const common = Array.from({ length: 1200 }, (_, i) => `line ${i}`);
+    const result = computeNumberedDiff(['old', ...common, 'old end'].join('\n'), ['new', 'extra', ...common, 'new end'].join('\n'));
+    const numbers = side => result.map(line => line[side]).filter(number => number !== null);
+    expect(numbers('originalLine')).toEqual(Array.from({ length: 1202 }, (_, i) => i + 1));
+    expect(numbers('modifiedLine')).toEqual(Array.from({ length: 1203 }, (_, i) => i + 1));
   });
 });
