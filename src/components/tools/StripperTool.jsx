@@ -5,6 +5,7 @@ import styles from './ToolLayout.module.css';
 
 const StripperTool = ({ input, setInput, output, setOutput }) => {
   const { addToast } = useToast();
+  const [includeLinks, setIncludeLinks] = useState(false);
   const [isStripping, setIsStripping] = useState(false);
   const stripTimeoutRef = useRef(null);
   const importRef = useRef(0);
@@ -41,7 +42,15 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
       const block = !inWhitespaceSensitive && blockElements.has(node.nodeName);
       const preserve = inWhitespaceSensitive || whitespaceSensitive.has(node.nodeName);
       if (block) append('\n', false);
+      const href = includeLinks && node.nodeName === 'A' ? node.getAttribute('href')?.trim() : '';
+      const start = href ? runs.length : 0;
+      const offset = href ? runs.at(-1)?.text.length ?? 0 : 0;
       node.childNodes.forEach(child => extract(child, preserve));
+      if (href) {
+        const label = runs.slice(Math.max(0, start - 1)).map(run => run.text).join('').slice(offset).trim();
+        if (!label) append(href, preserve);
+        else if (label !== href) append(' (' + href + ')', preserve);
+      }
       if (block) append('\n', false);
     };
     extract(temp);
@@ -88,6 +97,7 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
     }
   };
   const handleReset = () => {
+    setIncludeLinks(false);
     importRef.current++;
     clearTimeout(stripTimeoutRef.current);
     stripTimeoutRef.current = null;
@@ -110,6 +120,10 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
           <textarea id="stripper-output" value={output} readOnly placeholder="Stripped text will appear here..." className={styles.textarea} />
         </div>
       </div>
+      <label>
+        <input type="checkbox" checked={includeLinks} disabled={isStripping}
+          onChange={e => setIncludeLinks(e.target.checked)} /> Include link destinations
+      </label>
       <div className={styles.actions}>
         <button onClick={handleStrip} disabled={isStripping} className={styles.btnPrimary}>{isStripping ? 'Stripping...' : 'Strip HTML Tags'}</button>
         <button onClick={handleCopy} className={styles.btnSecondary}>Copy</button>
