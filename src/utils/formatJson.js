@@ -3,11 +3,11 @@
 // and discard duplicate keys. Keeping source tokens avoids those changes.
 export function formatJson(source, indentWidth = 2) {
   JSON.parse(source);
-  const tokens = source.match(/"(?:\\\\[\\s\\S]|[^"\\\\])*"|[{}[\\],:]|[^\\s{}[\\],:]+/g);
-  const unit = indentWidth === 'tabs' ? '\\t' : ' '.repeat(indentWidth);
+  const tokens = source.match(/"(?:\\[\s\S]|[^"\\])*"|[{}[\],:]|[^\s{}[\],:]+/g);
+  const unit = indentWidth === 'tabs' ? '\t' : ' '.repeat(indentWidth);
   const parts = [];
   let depth = 0;
-  const newline = () => parts.push('\\n', unit.repeat(depth));
+  const newline = () => parts.push('\n', unit.repeat(depth));
 
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index];
