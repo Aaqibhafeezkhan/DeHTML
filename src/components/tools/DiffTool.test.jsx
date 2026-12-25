@@ -45,6 +45,34 @@ describe('DiffTool', () => {
     expect(screen.getByText('+ extra')).toBeInTheDocument()
   })
 
+  it('shows original and modified line numbers without adding them to the exported text', () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    renderTool()
+    fireEvent.change(screen.getByLabelText('Original Text:'), { target: { value: 'same\nold\nend' } })
+    fireEvent.change(screen.getByLabelText('Modified Text:'), { target: { value: 'same\nnew\nextra\nend\n' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
+
+    const row = text => {
+      const line = screen.getByText(text, { normalizer: value => value }).parentElement
+      const gutters = [...line.querySelectorAll('[aria-hidden="true"]')]
+      expect(gutters).toHaveLength(2)
+      return gutters.map(gutter => gutter.textContent)
+    }
+    expect(row('  same')).toEqual(['1', '1'])
+    expect(row('- old')).toEqual(['2', ''])
+    expect(row('+ new')).toEqual(['', '2'])
+    expect(row('+ extra')).toEqual(['', '3'])
+    expect(row('  end')).toEqual(['3', '4'])
+    expect(row('[Final newline added]')).toEqual(['', ''])
+
+    const exported = '  same\n- old\n+ new\n+ extra\n  end\n[Final newline added]'
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Diff' }))
+    expect(writeText).toHaveBeenCalledWith(exported)
+    fireEvent.click(screen.getByRole('button', { name: 'Download Diff' }))
+    expect(downloadTextFile).toHaveBeenLastCalledWith(exported, 'comparison.diff.txt')
+  })
+
   it('compares and downloads text split by Unicode line and paragraph separators', () => {
     renderTool()
     fireEvent.change(screen.getByLabelText('Original Text:'), { target: { value: 'same\u2028old\u2029end' } })

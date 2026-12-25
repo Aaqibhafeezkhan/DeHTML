@@ -88,6 +88,8 @@ Result:
 + extra
 ```
 
+Next to each row, the viewer shows its line number in the original and modified text. The gutter is blank where a line does not exist on that side, and final-newline markers have no line number. Copied and downloaded diffs contain only the text shown above, without line numbers.
+
 ### Format HTML
 
 Input:
