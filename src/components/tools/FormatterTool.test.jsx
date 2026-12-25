@@ -395,4 +395,36 @@ describe('FormatterTool', () => {
       expect(output).toHaveValue(expected)
     }
   )
+
+  it('formats CSS with the selected indentation', async () => {
+    const user = userEvent.setup()
+    renderTool()
+    expect(screen.getByRole('radio', { name: 'HTML' })).toBeChecked()
+    await user.click(screen.getByRole('radio', { name: 'CSS' }))
+    await user.click(screen.getByRole('radio', { name: 'Tabs' }))
+    fireEvent.change(screen.getByLabelText('Input CSS:'), { target: { value: '@media print{a{color:red}}' } })
+    await user.click(screen.getByRole('button', { name: 'Format CSS' }))
+    expect(screen.getByLabelText('Formatted CSS:')).toHaveValue('@media print {\n\ta {\n\t\tcolor: red;\n\t}\n}')
+  })
+
+  it('shows a CSS error and removes the previous output', () => {
+    renderTool()
+    fireEvent.click(screen.getByRole('radio', { name: 'CSS' }))
+    const input = screen.getByLabelText('Input CSS:')
+    fireEvent.change(input, { target: { value: 'a{top:0}' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format CSS' }))
+    fireEvent.change(input, { target: { value: 'a{top:0' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format CSS' }))
+    expect(screen.getByText('Invalid CSS: Unclosed "{" on line 1.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Formatted CSS:')).toHaveValue('')
+  })
+
+  it('keeps the input and clears the output when the language changes', () => {
+    renderTool()
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: '<p>Text</p>' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'CSS' }))
+    expect(screen.getByLabelText('Input CSS:')).toHaveValue('<p>Text</p>')
+    expect(screen.getByLabelText('Formatted CSS:')).toHaveValue('')
+  })
 })
