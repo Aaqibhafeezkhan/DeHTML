@@ -9,6 +9,7 @@ import FormatterTool from './FormatterTool'
 import MinifierTool from './MinifierTool'
 import PreviewerTool from './PreviewerTool'
 import ToastContainer from '../ToastContainer'
+import StatsPanel from '../StatsPanel'
 import StripperTool from './StripperTool'
 
 const renderWithToasts = (component) => render(<ToastProvider>{component}</ToastProvider>)
@@ -131,5 +132,31 @@ describe('tool tabs are linked to their panels', () => {
     })
 
     expect(screen.getAllByRole('tabpanel')).toHaveLength(1)
+  })
+})
+
+describe('statistics announcements', () => {
+  it('announces updated statistics in a polite live region', () => {
+    const { rerender } = renderWithToasts(<StatsPanel text="abc" />)
+    const status = screen.getByRole('status')
+    expect(status).toHaveAttribute('aria-live', 'polite')
+    expect(status).toHaveTextContent('Statistics updated: 3 characters, 1 word, 1 line, 3 UTF-8 bytes.')
+
+    rerender(<ToastProvider><StatsPanel text="A😀B" /></ToastProvider>)
+    expect(status).toHaveTextContent('Statistics updated: 3 characters, 1 word, 1 line, 6 UTF-8 bytes.')
+
+    rerender(<ToastProvider><StatsPanel text="A😀B" /></ToastProvider>)
+    expect(status).toHaveTextContent('Statistics updated: 3 characters, 1 word, 1 line, 6 UTF-8 bytes.')
+  })
+
+  it('does not announce an empty or unmounted statistics panel', () => {
+    const { rerender } = renderWithToasts(<StatsPanel text="" />)
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+
+    rerender(<ToastProvider><StatsPanel text="hello" /></ToastProvider>)
+    expect(screen.getByRole('status')).toBeInTheDocument()
+
+    rerender(<ToastProvider><StatsPanel text="" /></ToastProvider>)
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 })
