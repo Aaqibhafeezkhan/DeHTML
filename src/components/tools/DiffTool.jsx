@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useToast } from '../../context/ToastContext';
-import { computeTextDiff, countDiffLines } from '../../utils/textTools';
+import { computeTextDiff, countDiffLines, groupDiffLines } from '../../utils/textTools';
 import { downloadTextFile } from '../../utils/downloadText';
 import styles from './ToolLayout.module.css';
 
@@ -18,6 +18,28 @@ function getGutterWidth(lines) {
 function DiffCounts({ lines }) {
   const { added, removed, equal } = countDiffLines(lines);
   return <p style={{ marginBottom: '1rem' }}>Added: {added} | Removed: {removed} | Unchanged: {equal}</p>;
+}
+
+function DiffRow({ line }) {
+  return (
+    <div className={`${styles.diffLine} ${line.type === 'added' ? styles.diffAdded : line.type === 'removed' ? styles.diffRemoved : styles.diffEqual}`}>
+      <span className={styles.diffGutter} aria-hidden="true">{line.originalLine}</span>
+      <span className={styles.diffGutter} aria-hidden="true">{line.modifiedLine}</span>
+      <span className={styles.diffText}>{formatDiffLine(line)}</span>
+    </div>
+  );
+}
+
+function CollapsedLines({ lines }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <>
+      <button type="button" className={styles.diffToggle} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        {expanded ? 'Hide' : 'Show'} {lines.length} unchanged lines
+      </button>
+      {expanded && lines.map((line, idx) => <DiffRow key={idx} line={line} />)}
+    </>
+  );
 }
 
 const DiffTool = () => {
@@ -90,13 +112,9 @@ const DiffTool = () => {
                 <span className={styles.diffGutter} title="Original line number">Orig</span>
                 <span className={styles.diffGutter} title="Modified line number">Mod</span>
               </div>
-              {diffResult.map((line, idx) => (
-                <div key={idx} className={`${styles.diffLine} ${line.type === 'added' ? styles.diffAdded : line.type === 'removed' ? styles.diffRemoved : styles.diffEqual}`}>
-                  <span className={styles.diffGutter} aria-hidden="true">{line.originalLine}</span>
-                  <span className={styles.diffGutter} aria-hidden="true">{line.modifiedLine}</span>
-                  <span className={styles.diffText}>{formatDiffLine(line)}</span>
-                </div>
-              ))}
+              {groupDiffLines(diffResult).map(({ start, lines, collapsed }) => collapsed
+                ? <CollapsedLines key={start} lines={lines} />
+                : lines.map((line, idx) => <DiffRow key={start + idx} line={line} />))}
             </div>
           )}
         </div>

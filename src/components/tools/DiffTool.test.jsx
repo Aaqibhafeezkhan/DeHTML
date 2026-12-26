@@ -132,6 +132,70 @@ describe('DiffTool', () => {
     expect(downloadTextFile).toHaveBeenLastCalledWith(exported, 'comparison.diff.txt')
   })
 
+  describe('long unchanged runs', () => {
+    const numbered = (count, prefix = 'line') => Array.from({ length: count }, (_, index) => `${prefix} ${index + 1}`)
+    const compare = (original, modified) => {
+      renderTool()
+      fireEvent.change(screen.getByLabelText('Original Text:'), { target: { value: original.join('\n') } })
+      fireEvent.change(screen.getByLabelText('Modified Text:'), { target: { value: modified.join('\n') } })
+      fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
+    }
+    const toggles = () => screen.queryAllByRole('button', { name: /unchanged lines/ })
+    const visible = () => screen.getAllByText(/^line \d+$/).map(line => Number(line.textContent.trim().slice(5)))
+
+    it('shows runs of up to ten lines in full', () => {
+      compare([...numbered(10), 'old'], [...numbered(10), 'new'])
+      expect(toggles()).toHaveLength(0)
+      expect(visible()).toHaveLength(10)
+    })
+
+    it('collapses a longer run and keeps three lines at each end', () => {
+      compare([...numbered(11), 'old'], [...numbered(11), 'new'])
+      expect(toggles().map(toggle => toggle.textContent)).toEqual(['Show 5 unchanged lines'])
+      expect(visible()).toEqual([1, 2, 3, 9, 10, 11])
+      expect(screen.getByText(/^Added:/)).toHaveTextContent('Unchanged: 11')
+    })
+
+    it('expands and hides one run in place, with its line numbers', () => {
+      const modified = ['new', ...numbered(40)]
+      modified.splice(21, 0, 'inserted')
+      compare(numbered(40), modified)
+      const [first, second] = toggles()
+      expect(toggles()).toHaveLength(2)
+      expect(first).toHaveAttribute('aria-expanded', 'false')
+      fireEvent.click(first)
+      expect(first).toHaveAttribute('aria-expanded', 'true')
+      expect(first).toHaveTextContent('Hide 14 unchanged lines')
+      expect(second).toHaveAttribute('aria-expanded', 'false')
+      expect(visible()).toEqual([...numbered(23).keys(), 37, 38, 39].map(index => index + 1))
+      const numbers = text => [...screen.getByText(text).parentElement.querySelectorAll('[aria-hidden="true"]')].map(gutter => gutter.textContent)
+      expect(numbers('line 10')).toEqual(['10', '11'])
+      expect(numbers('line 38')).toEqual(['38', '40'])
+      fireEvent.click(first)
+      expect(screen.queryByText('line 10')).not.toBeInTheDocument()
+    })
+
+    it('copies and downloads every line of a collapsed diff', () => {
+      const writeText = vi.fn().mockResolvedValue(undefined)
+      vi.stubGlobal('navigator', { clipboard: { writeText } })
+      compare([...numbered(30), 'old'], [...numbered(30), 'new'])
+      expect(screen.queryByText('line 15')).not.toBeInTheDocument()
+      const complete = [...numbered(30).map(line => '  ' + line), '- old', '+ new'].join('\n')
+      fireEvent.click(screen.getByRole('button', { name: 'Copy Diff' }))
+      expect(writeText).toHaveBeenCalledWith(complete)
+      fireEvent.click(screen.getByRole('button', { name: 'Download Diff' }))
+      expect(downloadTextFile).toHaveBeenLastCalledWith(complete, 'comparison.diff.txt')
+    })
+
+    it('starts collapsed again after a new comparison', () => {
+      compare(numbered(30), numbered(30))
+      fireEvent.click(toggles()[0])
+      fireEvent.change(screen.getByLabelText('Modified Text:'), { target: { value: numbered(29).join('\n') } })
+      fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
+      expect(toggles()[0]).toHaveAttribute('aria-expanded', 'false')
+    })
+  })
+
   it('compares and downloads text split by Unicode line and paragraph separators', () => {
     renderTool()
     fireEvent.change(screen.getByLabelText('Original Text:'), { target: { value: 'same\u2028old\u2029end' } })

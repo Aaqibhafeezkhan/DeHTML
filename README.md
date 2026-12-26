@@ -96,7 +96,7 @@ Result:
 + extra
 ```
 
-Next to each row, the viewer shows its line number in the original and modified text. The gutter is blank where a line does not exist on that side, and final-newline markers have no line number. Above the rows, it shows how many lines were added, removed, and unchanged; final-newline markers are not counted. Copied and downloaded diffs contain only the text shown above, without line numbers or counts.
+Next to each row, the viewer shows its line number in the original and modified text. The gutter is blank where a line does not exist on that side, and final-newline markers have no line number. Above the rows, it shows how many lines were added, removed, and unchanged; final-newline markers are not counted. A run of more than 10 unchanged lines is collapsed to its first and last three lines; select **Show … unchanged lines** to see the rest. Copied and downloaded diffs contain the complete comparison in the format above, without line numbers or counts.
 
 ### Format HTML
 
