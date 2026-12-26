@@ -34,6 +34,29 @@ describe('StripperTool', () => {
     expect(screen.getByTestId('output-value').textContent).toBe(expected)
   })
 
+  it.each([
+    ['an icon-only button', '<button aria-label="Close"><svg><path d="M0 0" /></svg></button>', 'Close'],
+    ['an icon-only link', 'Go <a href="/" aria-label=" Home  page "><i class="icon"></i></a> now', 'Go Home page now'],
+    ['script and style contents', '<button aria-label="Play"><style>a{}</style><script>b()</script></button>', 'Play'],
+    ['visible text', '<button aria-label="Close the dialog"><b>Close</b></button>', 'Close'],
+    ['image alt text', '<a href="/" aria-label="Go home"><img src="logo.png" alt="Logo"></a>', 'Logo'],
+    ['nested labels', '<div aria-label="Tools"><button aria-label="Copy"><svg aria-label=""></svg></button></div>', 'Copy'],
+    ['an empty label', 'a<button aria-label="  "><svg></svg></button>b', 'ab'],
+  ])('uses aria-label only as a fallback: %s', (_case, html, expected) => {
+    render(<TestWrapper initialInput={html} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }))
+    act(() => vi.advanceTimersByTime(300))
+    expect(screen.getByTestId('output-value').textContent).toBe(expected)
+  })
+
+  it('shows the destination of an icon-only link after its label', () => {
+    render(<TestWrapper initialInput={'<a href="/" aria-label="Home"><svg></svg></a>'} />)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include link destinations' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }))
+    act(() => vi.advanceTimersByTime(300))
+    expect(screen.getByTestId('output-value').textContent).toBe('Home (/)')
+  })
+
   it('strips html asynchronously', async () => {
     render(<TestWrapper />)
     fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }))
