@@ -26,6 +26,30 @@ describe('DiffTool', () => {
     expect(downloadTextFile.mock.lastCall).toContain('    a\n  b')
   })
 
+  it.each([
+    ['both inputs', '  one\r\n', 'two\n\n'],
+    ['an empty modified input', 'one', ''],
+    ['an empty original input', '', 'two'],
+  ])('swaps %s, clears the old result and keeps the settings', (_case, first, second) => {
+    renderTool()
+    const original = screen.getByLabelText('Original Text:')
+    const modified = screen.getByLabelText('Modified Text:')
+    const settings = [screen.getByLabelText('Ignore whitespace differences'), screen.getByLabelText('Ignore blank lines')]
+    fireEvent.change(original, { target: { value: first } })
+    fireEvent.change(modified, { target: { value: second } })
+    const before = [original.value, modified.value]
+    settings.forEach(setting => fireEvent.click(setting))
+    fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
+    expect(screen.getByRole('button', { name: 'Copy Diff' })).toBeEnabled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Swap Texts' }))
+    expect([modified.value, original.value]).toEqual(before)
+    settings.forEach(setting => expect(setting).toBeChecked())
+    expect(screen.queryByText('Difference Output:')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Copy Diff' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Download Diff' })).toBeDisabled()
+  })
+
   it('shows an explicit no-differences result when both fields are empty', () => {
     renderTool()
     fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
