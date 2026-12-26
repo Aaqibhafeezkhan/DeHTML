@@ -30,6 +30,13 @@ function normalizeLine(line, ignoreWhitespace) {
   return ignoreWhitespace ? line.replace(/\p{White_Space}+/gu, ' ').trim() : line;
 }
 
+/** Counts the lines of a `computeTextDiff` result. The final-newline marker is not a line. */
+export function countDiffLines(lines) {
+  const counts = { added: 0, removed: 0, equal: 0 };
+  for (const { type } of lines) if (type in counts) counts[type] += 1;
+  return counts;
+}
+
 const MAX_DIFF_CELLS = 1_000_000;
 
 export function computeTextDiff(original, modified, ignoreWhitespace = false, ignoreBlankLines = false) {
