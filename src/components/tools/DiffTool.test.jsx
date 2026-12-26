@@ -69,6 +69,41 @@ describe('DiffTool', () => {
     expect(screen.getByText('+ extra')).toBeInTheDocument()
   })
 
+  it.each([
+    ['identical inputs', 'a\nb', 'a\nb', 'Added: 0 | Removed: 0 | Unchanged: 2'],
+    ['only additions', 'a', 'a\nb\nc', 'Added: 2 | Removed: 0 | Unchanged: 1'],
+    ['only removals', 'a\nb', 'a', 'Added: 0 | Removed: 1 | Unchanged: 1'],
+    ['mixed changes', 'same\nold', 'same\nnew\nextra', 'Added: 2 | Removed: 1 | Unchanged: 1'],
+    ['only a final newline', 'a', 'a\n', 'Added: 0 | Removed: 0 | Unchanged: 1'],
+    ['empty inputs', '', '', 'Added: 0 | Removed: 0 | Unchanged: 0'],
+  ])('counts lines for %s', (_name, original, modified, expected) => {
+    renderTool()
+    fireEvent.change(screen.getByLabelText('Original Text:'), { target: { value: original } })
+    fireEvent.change(screen.getByLabelText('Modified Text:'), { target: { value: modified } })
+    fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
+    expect(screen.getByText(/^Added:/)).toHaveTextContent(expected)
+  })
+
+  it('clears the counts when inputs or options change, and keeps them out of the copied text', () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    renderTool()
+    const compare = () => fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
+    const counts = () => screen.queryByText(/^Added:/)
+    fireEvent.change(screen.getByLabelText('Original Text:'), { target: { value: 'a' } })
+    fireEvent.change(screen.getByLabelText('Modified Text:'), { target: { value: ' a' } })
+    compare()
+    expect(counts()).toHaveTextContent('Added: 1 | Removed: 1 | Unchanged: 0')
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Diff' }))
+    expect(writeText).toHaveBeenCalledWith('- a\n+  a')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Ignore whitespace differences' }))
+    expect(counts()).toBeNull()
+    compare()
+    expect(counts()).toHaveTextContent('Added: 0 | Removed: 0 | Unchanged: 1')
+    fireEvent.change(screen.getByLabelText('Modified Text:'), { target: { value: 'b' } })
+    expect(counts()).toBeNull()
+  })
+
   it('shows original and modified line numbers without adding them to the exported text', () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal('navigator', { clipboard: { writeText } })

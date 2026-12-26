@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useToast } from '../../context/ToastContext';
-import { computeTextDiff } from '../../utils/textTools';
+import { computeTextDiff, countDiffLines } from '../../utils/textTools';
 import { downloadTextFile } from '../../utils/downloadText';
 import styles from './ToolLayout.module.css';
 
@@ -13,6 +13,11 @@ function formatDiffLine(line) {
 function getGutterWidth(lines) {
   const largest = lines.reduce((max, line) => Math.max(max, line.originalLine ?? 0, line.modifiedLine ?? 0), 0);
   return `${Math.max(4, String(largest).length)}ch`;
+}
+
+function DiffCounts({ lines }) {
+  const { added, removed, equal } = countDiffLines(lines);
+  return <p style={{ marginBottom: '1rem' }}>Added: {added} | Removed: {removed} | Unchanged: {equal}</p>;
 }
 
 const DiffTool = () => {
@@ -78,6 +83,7 @@ const DiffTool = () => {
       {diffResult !== null && (
         <div className={styles.resultArea} role="region" aria-labelledby="diff-output-heading">
           <h3 id="diff-output-heading" className={styles.label} style={{ marginBottom: '1rem' }}>Difference Output:</h3>
+          <DiffCounts lines={diffResult} />
           {diffResult.length === 0 ? <p role="status">No differences found.</p> : (
             <div style={{ '--diff-gutter-width': getGutterWidth(diffResult) }}>
               <div className={`${styles.diffLine} ${styles.diffEqual}`} aria-hidden="true">
