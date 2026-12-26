@@ -70,6 +70,7 @@ const DiffTool = () => {
       </label>
       <div className={styles.actions}>
         <button onClick={computeDiff} className={styles.btnPrimary}>Compare Texts</button>
+        <button onClick={() => { setText1(text2); setText2(text1); setDiffResult(null); }} className={styles.btnSecondary}>Swap Texts</button>
         <button onClick={() => { setText1(''); setText2(''); setDiffResult(null); }} className={styles.btnOutline}>Clear</button>
         <button onClick={handleCopy} disabled={!diffResult || !diffResult.length} className={styles.btnSecondary}>Copy Diff</button>
         <button onClick={handleDownload} disabled={!diffResult || !diffResult.length} className={styles.btnSecondary}>Download Diff</button>
