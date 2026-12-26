@@ -35,6 +35,8 @@ Use **Import HTML file** in Strip Tags to load a local .html or .htm file into t
 
 The Strip Tags tool puts adjacent navigation, form, fieldset, details, and dialog elements on separate lines while keeping inline text together. It preserves indentation and blank lines inside `<pre>`, `<code>`, and `<textarea>` while removing nested markup. Non-empty image `alt` text is included in place; images without useful alternative text add nothing. If an element such as an icon-only button gives no text at all, its `aria-label` is used instead. Image URLs and other attributes are not copied to the output. The line count includes blank lines and lines containing only whitespace.
 
+Unordered list items start with `- `, and ordered items with their number, including the list's `start` value. Nested lists are indented by two spaces per level.
+
 The Strip Tags tool separates adjacent table header and data cells with tabs, and table rows with newlines, so values remain distinct in copied plain text.
 
 ### Encode and decode entities
