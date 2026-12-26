@@ -33,7 +33,7 @@ Hello world!
 
 Use **Import HTML file** in Strip Tags to load a local .html or .htm file into the editor. Review it before selecting **Strip HTML Tags**. The file is read in the browser.
 
-The Strip Tags tool puts adjacent navigation, form, fieldset, details, and dialog elements on separate lines while keeping inline text together. It preserves indentation and blank lines inside `<pre>`, `<code>`, and `<textarea>` while removing nested markup. Non-empty image `alt` text is included in place; images without useful alternative text add nothing. Image URLs and other attributes are not copied to the output. The line count includes blank lines and lines containing only whitespace.
+The Strip Tags tool puts adjacent navigation, form, fieldset, details, and dialog elements on separate lines while keeping inline text together. It preserves indentation and blank lines inside `<pre>`, `<code>`, and `<textarea>` while removing nested markup. Non-empty image `alt` text is included in place; images without useful alternative text add nothing. If an element such as an icon-only button gives no text at all, its `aria-label` is used instead. Image URLs and other attributes are not copied to the output. The line count includes blank lines and lines containing only whitespace.
 
 Unordered list items start with `- `, and ordered items with their number, including the list's `start` value. Nested lists are indented by two spaces per level.
 
@@ -70,7 +70,7 @@ Choose **Encode URL Component** or **Decode URL Component**, then press **Encode
 
 ### Compare text
 
-The Diff Viewer aligns matching lines in the original and modified inputs. It prefixes unchanged lines with two spaces, removed lines with `-`, and added lines with `+`. Use **Copy Diff** or **Download Diff** to get the same formatted result. A bracketed final newline marker appears when an ending line break is added or removed. **Ignore whitespace differences** treats Unicode spaces, including non-breaking and em spaces, like ordinary spaces for matching without changing the displayed or copied text. **Ignore blank lines** skips empty and whitespace-only lines independently of whitespace matching. The final newline marker still reflects the original inputs. Both the Diff Viewer and the Lines statistic recognize CRLF, CR, LF, and the Unicode line and paragraph separators (U+2028 and U+2029).
+The Diff Viewer aligns matching lines in the original and modified inputs. It prefixes unchanged lines with two spaces, removed lines with `-`, and added lines with `+`. Use **Copy Diff** or **Download Diff** to get the same formatted result. **Swap Texts** exchanges the two inputs and clears the result, so compare again afterwards. A bracketed final newline marker appears when an ending line break is added or removed. **Ignore whitespace differences** treats Unicode spaces, including non-breaking and em spaces, like ordinary spaces for matching without changing the displayed or copied text. **Ignore blank lines** skips empty and whitespace-only lines independently of whitespace matching. The final newline marker still reflects the original inputs. Both the Diff Viewer and the Lines statistic recognize CRLF, CR, LF, and the Unicode line and paragraph separators (U+2028 and U+2029).
 
 Original:
 
@@ -96,7 +96,7 @@ Result:
 + extra
 ```
 
-Next to each row, the viewer shows its line number in the original and modified text. The gutter is blank where a line does not exist on that side, and final-newline markers have no line number. Copied and downloaded diffs contain only the text shown above, without line numbers.
+Next to each row, the viewer shows its line number in the original and modified text. The gutter is blank where a line does not exist on that side, and final-newline markers have no line number. Above the rows, it shows how many lines were added, removed, and unchanged; final-newline markers are not counted. Copied and downloaded diffs contain only the text shown above, without line numbers or counts.
 
 ### Format HTML
 
@@ -153,7 +153,7 @@ The Previewer updates an iframe shortly after you stop editing the input. Clear 
 - **HTML parsing:** Strip Tags and Encode / Decode use the browser's DOM APIs. Their output follows browser parsing and text extraction behavior; they are not HTML validators.
 - **Formatting:** The Formatter uses lightweight tag-based indentation for HTML. It does not implement the full HTML parsing specification, so complex or malformed markup may not be formatted as expected.
 - **Diffing:** The Diff Viewer aligns matching lines around edits. For very large changed sections it uses a faster look-ahead that can show extra changes. It does not interpret syntax or mark moves separately.
-- **Minification:** HTML mode removes comments and drops whitespace-only gaps between tags when at least one is a recognized block element. It preserves gaps between inline tags, text containing non-whitespace characters, and whitespace within `<pre>`, `<code>`, and `<textarea>`. CSS and JavaScript modes remain lightweight text transformations and are not production-grade syntax-aware minifiers. Review output before use.
+- **Minification:** HTML mode removes comments, except conditional comments such as `<!--[if mso]>...<![endif]-->`, which it keeps exactly as they are, and drops whitespace-only gaps between tags when at least one is a recognized block element. It preserves gaps between inline tags, text containing non-whitespace characters, and whitespace within `<pre>`, `<code>`, and `<textarea>`. CSS and JavaScript modes remain lightweight text transformations and are not production-grade syntax-aware minifiers. Review output before use.
 - **Preview security:** Previewed markup is not sanitized. Scripts in the input execute inside an iframe with the `allow-scripts` sandbox permission. The sandbox does not grant same-origin access, but this tool is not a security boundary for untrusted content or a general-purpose HTML sanitizer. Only preview content you trust.
 - **No validation guarantees:** A successful transformation does not mean the input is valid, accessible, secure, or production-ready.
 

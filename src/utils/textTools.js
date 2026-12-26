@@ -30,6 +30,13 @@ function normalizeLine(line, ignoreWhitespace) {
   return ignoreWhitespace ? line.replace(/\p{White_Space}+/gu, ' ').trim() : line;
 }
 
+/** Counts the lines of a `computeTextDiff` result. The final-newline marker is not a line. */
+export function countDiffLines(lines) {
+  const counts = { added: 0, removed: 0, equal: 0 };
+  for (const { type } of lines) if (type in counts) counts[type] += 1;
+  return counts;
+}
+
 const MAX_DIFF_CELLS = 1_000_000;
 
 export function computeTextDiff(original, modified, ignoreWhitespace = false, ignoreBlankLines = false) {
@@ -195,6 +202,18 @@ function findRawTextEnd(input, start, tag) {
   return input.length;
 }
 
+// Outlook and old Internet Explorer read these comments, so they are not disposable.
+const CONDITIONAL_COMMENT = /^<!--(?:\[if\b[^\]]*\]>|\s*<!\[endif\]\s*-->)/i;
+const CONDITIONAL_COMMENT_END = /<!\[endif\]\s*-->/gi;
+
+function findConditionalCommentEnd(input, token, start) {
+  // `<!--[if mso]>...<![endif]-->` is a single comment and already complete.
+  if (!/^<!--\[if\b/i.test(token) || /<!\[endif\]/i.test(token)) return start;
+  // `<!--[if !mso]><!-->...<!--<![endif]-->` has ordinary markup between two comments.
+  CONDITIONAL_COMMENT_END.lastIndex = start;
+  return CONDITIONAL_COMMENT_END.test(input) ? CONDITIONAL_COMMENT_END.lastIndex : start;
+}
+
 function tokenizeHtmlForMinification(input) {
   // Keep quoted attribute contents inside their opening tag.
   const pattern = /<!--[\s\S]*?-->|<![^>]*>|<[a-z](?:"[^"]*"|'[^']*'|[^"'<>])*>|<[^>]*>|[^<]+/gi;
@@ -203,6 +222,13 @@ function tokenizeHtmlForMinification(input) {
 
   while ((match = pattern.exec(input))) {
     const token = match[0];
+    if (CONDITIONAL_COMMENT.test(token)) {
+      const end = findConditionalCommentEnd(input, token, pattern.lastIndex);
+      tokens.push(input.slice(match.index, end));
+      pattern.lastIndex = end;
+      continue;
+    }
+
     const rawTag = token.match(/^<(script|style)(?=[\t\n\f\r />])/i)?.[1].toLowerCase();
     if (!rawTag) {
       tokens.push(token);
@@ -218,7 +244,7 @@ function tokenizeHtmlForMinification(input) {
 }
 
 export function minifyHtmlSafely(input) {
-  const tokens = tokenizeHtmlForMinification(input).filter(token => !/^<!--/.test(token));
+  const tokens = tokenizeHtmlForMinification(input).filter(token => !/^<!--/.test(token) || CONDITIONAL_COMMENT.test(token));
   const preserveStack = [];
 
   return tokens.filter((token, index) => {

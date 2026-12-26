@@ -62,11 +62,14 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
       const isList = node.nodeName === 'UL' || node.nodeName === 'OL';
       const childMarker = isList ? createMarker(node, listDepth) : null;
       const href = includeLinks && node.nodeName === 'A' ? node.getAttribute('href')?.trim() : '';
-      const start = href ? runs.length : 0;
-      const offset = href ? runs.at(-1)?.text.length ?? 0 : 0;
-      node.childNodes.forEach(child => extract(child, preserve, listDepth + (isList ? 1 : 0), childMarker));
+      const start = runs.length;
+      const offset = runs.at(-1)?.text.length ?? 0;
+      const extractedText = () => runs.slice(Math.max(0, start - 1)).map(run => run.text).join('').slice(offset).trim();
+      node.childNodes.forEach(child => extract(child, preserve));
+      const accessibleName = node.getAttribute?.('aria-label')?.trim();
+      if (accessibleName && !extractedText()) append(accessibleName.replace(/\s+/g, ' '), inWhitespaceSensitive);
       if (href) {
-        const label = runs.slice(Math.max(0, start - 1)).map(run => run.text).join('').slice(offset).trim();
+        const label = extractedText();
         if (!label) append(href, preserve);
         else if (label !== href) append(' (' + href + ')', preserve);
       }

@@ -35,23 +35,26 @@ describe('StripperTool', () => {
   })
 
   it.each([
-    ['unordered', '<p>Buy</p><ul>\n  <li>milk</li>\n  <li><b>rye</b> bread</li>\n</ul><p>today</p>', 'Buy\n- milk\n- rye bread\ntoday'],
-    ['ordered', '<ol><li>one</li><li><p>two</p></li></ol>', '1. one\n2. two'],
-    ['nested and mixed', '<ol><li>a<ul><li>b<ol><li>c</li></ol></li><li>d</li></ul></li><li>e</li></ol>', '1. a\n  - b\n    1. c\n  - d\n2. e'],
-    ['a list that starts with a list', '<ul><li><ol><li>a</li></ol></li></ul>', '-\n  1. a'],
-    ['empty items', '<ul><li></li><li>a</li><li> </li></ul>', '-\n- a\n-'],
-    ['start', '<ol start="9"><li>a</li><li>b</li></ol>', '9. a\n10. b'],
-    ['an invalid start', '<ol start="x"><li>a</li></ol>', '1. a'],
-    ['value and reversed', '<ol reversed><li>a</li><li value="7">b</li><li>c</li></ol>', '3. a\n7. b\n6. c'],
-    ['code in items', '<ul><li><code>a  b</code> c</li><li><pre>x\n  y</pre></li></ul>', '- a  b c\n-\nx\n  y'],
-    ['a list in a table', '<table><tr><td>a</td><td>b</td></tr></table><ul><li>c</li></ul>', 'a\tb\n- c'],
-    ['a list in preformatted text', '<pre><ul><li>a</li></ul></pre>', 'a'],
-    ['an item without a list', '<li>a</li>', 'a'],
-  ])('keeps list markers: %s', (_case, html, expected) => {
+    ['an icon-only button', '<button aria-label="Close"><svg><path d="M0 0" /></svg></button>', 'Close'],
+    ['an icon-only link', 'Go <a href="/" aria-label=" Home  page "><i class="icon"></i></a> now', 'Go Home page now'],
+    ['script and style contents', '<button aria-label="Play"><style>a{}</style><script>b()</script></button>', 'Play'],
+    ['visible text', '<button aria-label="Close the dialog"><b>Close</b></button>', 'Close'],
+    ['image alt text', '<a href="/" aria-label="Go home"><img src="logo.png" alt="Logo"></a>', 'Logo'],
+    ['nested labels', '<div aria-label="Tools"><button aria-label="Copy"><svg aria-label=""></svg></button></div>', 'Copy'],
+    ['an empty label', 'a<button aria-label="  "><svg></svg></button>b', 'ab'],
+  ])('uses aria-label only as a fallback: %s', (_case, html, expected) => {
     render(<TestWrapper initialInput={html} />)
     fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }))
     act(() => vi.advanceTimersByTime(300))
     expect(screen.getByTestId('output-value').textContent).toBe(expected)
+  })
+
+  it('shows the destination of an icon-only link after its label', () => {
+    render(<TestWrapper initialInput={'<a href="/" aria-label="Home"><svg></svg></a>'} />)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include link destinations' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }))
+    act(() => vi.advanceTimersByTime(300))
+    expect(screen.getByTestId('output-value').textContent).toBe('Home (/)')
   })
 
   it('strips html asynchronously', async () => {

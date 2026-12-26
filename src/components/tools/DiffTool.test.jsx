@@ -26,6 +26,30 @@ describe('DiffTool', () => {
     expect(downloadTextFile.mock.lastCall).toContain('    a\n  b')
   })
 
+  it.each([
+    ['both inputs', '  one\r\n', 'two\n\n'],
+    ['an empty modified input', 'one', ''],
+    ['an empty original input', '', 'two'],
+  ])('swaps %s, clears the old result and keeps the settings', (_case, first, second) => {
+    renderTool()
+    const original = screen.getByLabelText('Original Text:')
+    const modified = screen.getByLabelText('Modified Text:')
+    const settings = [screen.getByLabelText('Ignore whitespace differences'), screen.getByLabelText('Ignore blank lines')]
+    fireEvent.change(original, { target: { value: first } })
+    fireEvent.change(modified, { target: { value: second } })
+    const before = [original.value, modified.value]
+    settings.forEach(setting => fireEvent.click(setting))
+    fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
+    expect(screen.getByRole('button', { name: 'Copy Diff' })).toBeEnabled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Swap Texts' }))
+    expect([modified.value, original.value]).toEqual(before)
+    settings.forEach(setting => expect(setting).toBeChecked())
+    expect(screen.queryByText('Difference Output:')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Copy Diff' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Download Diff' })).toBeDisabled()
+  })
+
   it('shows an explicit no-differences result when both fields are empty', () => {
     renderTool()
     fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
@@ -43,6 +67,41 @@ describe('DiffTool', () => {
     expect(screen.getByText('- old')).toBeInTheDocument()
     expect(screen.getByText('+ new')).toBeInTheDocument()
     expect(screen.getByText('+ extra')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['identical inputs', 'a\nb', 'a\nb', 'Added: 0 | Removed: 0 | Unchanged: 2'],
+    ['only additions', 'a', 'a\nb\nc', 'Added: 2 | Removed: 0 | Unchanged: 1'],
+    ['only removals', 'a\nb', 'a', 'Added: 0 | Removed: 1 | Unchanged: 1'],
+    ['mixed changes', 'same\nold', 'same\nnew\nextra', 'Added: 2 | Removed: 1 | Unchanged: 1'],
+    ['only a final newline', 'a', 'a\n', 'Added: 0 | Removed: 0 | Unchanged: 1'],
+    ['empty inputs', '', '', 'Added: 0 | Removed: 0 | Unchanged: 0'],
+  ])('counts lines for %s', (_name, original, modified, expected) => {
+    renderTool()
+    fireEvent.change(screen.getByLabelText('Original Text:'), { target: { value: original } })
+    fireEvent.change(screen.getByLabelText('Modified Text:'), { target: { value: modified } })
+    fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
+    expect(screen.getByText(/^Added:/)).toHaveTextContent(expected)
+  })
+
+  it('clears the counts when inputs or options change, and keeps them out of the copied text', () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    renderTool()
+    const compare = () => fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
+    const counts = () => screen.queryByText(/^Added:/)
+    fireEvent.change(screen.getByLabelText('Original Text:'), { target: { value: 'a' } })
+    fireEvent.change(screen.getByLabelText('Modified Text:'), { target: { value: ' a' } })
+    compare()
+    expect(counts()).toHaveTextContent('Added: 1 | Removed: 1 | Unchanged: 0')
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Diff' }))
+    expect(writeText).toHaveBeenCalledWith('- a\n+  a')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Ignore whitespace differences' }))
+    expect(counts()).toBeNull()
+    compare()
+    expect(counts()).toHaveTextContent('Added: 0 | Removed: 0 | Unchanged: 1')
+    fireEvent.change(screen.getByLabelText('Modified Text:'), { target: { value: 'b' } })
+    expect(counts()).toBeNull()
   })
 
   it('shows original and modified line numbers without adding them to the exported text', () => {
