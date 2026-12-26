@@ -402,16 +402,50 @@ describe('FormatterTool', () => {
     expect(screen.getByLabelText('Formatted CSS:')).toHaveValue('@media print {\n\ta {\n\t\tcolor: red;\n\t}\n}')
   })
 
-  it('shows a CSS error and removes the previous output', () => {
+  it('associates CSS errors with the input and formats corrected CSS', () => {
     renderTool()
     fireEvent.click(screen.getByRole('radio', { name: 'CSS' }))
     const input = screen.getByLabelText('Input CSS:')
+    const output = screen.getByLabelText('Formatted CSS:')
+    const format = screen.getByRole('button', { name: 'Format CSS' })
+
     fireEvent.change(input, { target: { value: 'a{top:0}' } })
+    fireEvent.click(format)
+    expect(output).toHaveValue('a {\n  top: 0;\n}')
+
+    fireEvent.change(input, { target: { value: 'a{}\nb{top:0' } })
+    fireEvent.click(format)
+    const message = 'Invalid CSS: Unclosed "{" on line 2.'
+    const error = screen.getByRole('alert')
+    expect(error).toHaveTextContent(message)
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(input).toHaveAttribute('aria-describedby', error.id)
+    expect(input).toHaveAccessibleDescription(message)
+    expect(output).toHaveValue('')
+
+    fireEvent.change(input, { target: { value: 'a{}\nb{top:0}' } })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(input).toHaveAttribute('aria-invalid', 'false')
+    expect(input).not.toHaveAttribute('aria-describedby')
+
+    fireEvent.click(format)
+    expect(output).toHaveValue('a {\n}\nb {\n  top: 0;\n}')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(input).toHaveAttribute('aria-invalid', 'false')
+  })
+
+  it('clears the CSS error when switching languages', () => {
+    renderTool()
+    fireEvent.click(screen.getByRole('radio', { name: 'CSS' }))
+    fireEvent.change(screen.getByLabelText('Input CSS:'), { target: { value: 'a{' } })
     fireEvent.click(screen.getByRole('button', { name: 'Format CSS' }))
-    fireEvent.change(input, { target: { value: 'a{top:0' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Format CSS' }))
-    expect(screen.getByText('Invalid CSS: Unclosed "{" on line 1.')).toBeInTheDocument()
-    expect(screen.getByLabelText('Formatted CSS:')).toHaveValue('')
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('radio', { name: 'HTML' }))
+    const input = screen.getByLabelText('Input HTML:')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(input).toHaveAttribute('aria-invalid', 'false')
+    expect(input).not.toHaveAttribute('aria-describedby')
   })
 
   it('keeps the input and clears the output when the language changes', () => {

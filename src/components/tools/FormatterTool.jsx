@@ -184,7 +184,7 @@ const FormatterTool = () => {
         : mode === 'CSS'
           ? `Invalid CSS: ${failure.message}`
           : 'Error formatting HTML.';
-      setError(mode === 'JSON' ? message : '');
+      setError(mode === 'JSON' || mode === 'CSS' ? message : '');
       addToast(message, 'error');
     }
   };
