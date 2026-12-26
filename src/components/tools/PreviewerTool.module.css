@@ -93,3 +93,55 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+
+.diagnostics {
+  margin-top: 1rem;
+  padding: 0.875rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-input);
+}
+
+.diagnosticsHeader,
+.diagnosticsActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.diagnosticsHeader h3 {
+  color: var(--text-primary);
+  font-size: 0.9rem;
+}
+
+.diagnosticsList {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.diagnosticsList li {
+  display: grid;
+  gap: 0.2rem;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+  font-size: 0.82rem;
+}
+
+.diagnosticsList strong {
+  color: var(--text-primary);
+}
+
+.diagnosticsList small,
+.diagnosticStatus {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.diagnosticStatus {
+  margin-top: 0.5rem;
+}

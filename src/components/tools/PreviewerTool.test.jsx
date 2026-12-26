@@ -19,8 +19,12 @@ describe('PreviewerTool', () => {
     const inlineStatus = screen.getByText(/No preview input yet/, { selector: 'p' })
     expect(inlineStatus).toHaveAttribute('role', 'status')
     const preview = screen.getByTitle('Preview')
-    expect(preview).toHaveAttribute('sandbox', '')
-    expect(preview.getAttribute('sandbox')).not.toContain('allow-scripts')
+    expect(preview).toHaveAttribute('sandbox', 'allow-scripts')
+    expect(preview.getAttribute('sandbox')).not.toContain('allow-same-origin')
+    const initialPolicy = preview.getAttribute('srcdoc').match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1]
+    const initialScriptPolicy = initialPolicy.split(';').find(rule => rule.trim().startsWith('script-src'))
+    expect(initialScriptPolicy).toContain("sha256-FiaFZiwL0Zp+3xxUAMz0khKhhO1E5B8Joe18LlbI7Z0=")
+    expect(initialScriptPolicy).not.toContain("'unsafe-inline'")
     expect(preview.getAttribute('sandbox')).not.toContain('allow-same-origin')
     expect(screen.getByRole('checkbox', { name: /Enable script execution/ })).not.toBeChecked()
     expect(screen.getByText(/not an HTML sanitizer/)).toBeInTheDocument()
@@ -33,22 +37,23 @@ describe('PreviewerTool', () => {
     const code = '<h1 id="t">Hi</h1><script>document.getElementById("t").textContent = "ran"</script>'
     fireEvent.change(editor, { target: { value: code } })
     advance(DELAY)
-    expect(screen.getByTitle('Preview')).toHaveAttribute('sandbox', '')
-    expect(screen.getByTitle('Preview')).toHaveAttribute('srcdoc', code)
+    expect(screen.getByTitle('Preview')).toHaveAttribute('sandbox', 'allow-scripts')
+    expect(screen.getByTitle('Preview').getAttribute('srcdoc')).toContain(code)
 
     fireEvent.click(screen.getByRole('checkbox', { name: /Enable script execution/ }))
     expect(screen.getByRole('checkbox', { name: /Enable script execution/ })).toBeChecked()
     const enabledPreview = screen.getByTitle('Preview')
     expect(enabledPreview).toHaveAttribute('sandbox', 'allow-scripts')
+    expect(enabledPreview.getAttribute('srcdoc')).toContain("'unsafe-inline'")
     expect(enabledPreview.getAttribute('sandbox')).not.toContain('allow-same-origin')
-    expect(enabledPreview).toHaveAttribute('srcdoc', code)
+    expect(enabledPreview.getAttribute('srcdoc')).toContain(code)
     expect(editor).toHaveValue(code)
     expect(screen.getByText(/not an HTML sanitizer/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('checkbox', { name: /Enable script execution/ }))
     expect(screen.getByRole('checkbox', { name: /Enable script execution/ })).not.toBeChecked()
-    expect(screen.getByTitle('Preview')).toHaveAttribute('sandbox', '')
-    expect(screen.getByTitle('Preview')).toHaveAttribute('srcdoc', code)
+    expect(screen.getByTitle('Preview')).toHaveAttribute('sandbox', 'allow-scripts')
+    expect(screen.getByTitle('Preview').getAttribute('srcdoc')).toContain(code)
     expect(editor).toHaveValue(code)
   })
 
@@ -79,7 +84,7 @@ describe('PreviewerTool', () => {
         expect(srcDoc()).toMatch(EMPTY)
       }
       advance(1)
-      expect(srcDoc()).toBe('<p>123')
+      expect(srcDoc()).toContain('<p>123')
     })
 
     it('renders the latest input on request while automatic updates are paused', () => {
@@ -92,12 +97,12 @@ describe('PreviewerTool', () => {
       const latest = '<p>Second</p>\n  <!-- kept as typed -->\n'
       type(latest)
       advance(DELAY * 10)
-      expect(srcDoc()).toBe('<p>First</p>')
+      expect(srcDoc()).toContain('<p>First</p>')
       expect(screen.getByRole('textbox')).toHaveValue(latest)
       expect(screen.getByText(/changes that are not in the preview yet/)).toBeInTheDocument()
 
       fireEvent.click(screen.getByRole('button', { name: 'Render Preview' }))
-      expect(srcDoc()).toBe(latest)
+      expect(srcDoc()).toContain(latest)
       expect(screen.getByRole('textbox')).toHaveValue(latest)
       expect(screen.getByText(/The preview matches the editor/)).toBeInTheDocument()
     })
@@ -126,7 +131,7 @@ describe('PreviewerTool', () => {
       type('<p>Not rendered</p>')
       fireEvent.click(screen.getByRole('checkbox', { name: 'Enable script execution' }))
       expect(screen.getByTitle('Preview')).toHaveAttribute('sandbox', 'allow-scripts')
-      expect(srcDoc()).toBe('<p>Shown</p>')
+      expect(srcDoc()).toContain('<p>Shown</p>')
     })
 
     it('clears the pending update on unmount', () => {
@@ -136,6 +141,78 @@ describe('PreviewerTool', () => {
       unmount()
       expect(vi.getTimerCount()).toBe(0)
     })
+  })
+
+  it('reports blocked resources and runtime errors only from the active preview', async () => {
+    renderWithToast(<PreviewerTool />)
+    const editor = screen.getByRole('textbox')
+    fireEvent.change(editor, { target: { value: '<img src="https://tracker.example/pixel"><script>throw new Error("preview failed")</script>' } })
+    advance(DELAY)
+    const frame = screen.getByTitle('Preview')
+    const source = frame.contentWindow
+    await act(async () => {
+      window.dispatchEvent(new MessageEvent('message', {
+        source,
+        data: {
+          __dehtmlPreview: true,
+          token: frame.getAttribute('srcdoc').match(/name="dehtml-preview-id" content="([^"]+)"/)[1],
+          type: 'blocked-resource',
+          directive: 'img-src',
+          blockedURI: 'https://tracker.example/pixel',
+        },
+      }))
+    })
+    expect(screen.getByRole('heading', { name: /Preview diagnostics/ })).toBeInTheDocument()
+    expect(screen.getByText('tracker.example')).toBeInTheDocument()
+    expect(screen.getByText('img-src')).toBeInTheDocument()
+
+    await act(async () => {
+      window.dispatchEvent(new MessageEvent('message', {
+        source,
+        data: {
+          __dehtmlPreview: true,
+          token: frame.getAttribute('srcdoc').match(/name="dehtml-preview-id" content="([^"]+)"/)[1],
+          type: 'runtime-error',
+          message: 'preview failed',
+          line: 2,
+          column: 4,
+          filename: 'https://tracker.example/app.js',
+        },
+      }))
+    })
+    expect(screen.getByText('preview failed')).toBeInTheDocument()
+    expect(screen.getByText('Line 2, column 4')).toBeInTheDocument()
+
+    await act(async () => {
+      window.dispatchEvent(new MessageEvent('message', {
+        source,
+        data: { __dehtmlPreview: true, token: 'stale-token', type: 'runtime-error', message: 'stale' },
+      }))
+    })
+    expect(screen.queryByText('stale')).not.toBeInTheDocument()
+  })
+
+  it('copies bounded diagnostics from an explicit user action and can clear the list', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    renderWithToast(<PreviewerTool />)
+    const editor = screen.getByRole('textbox')
+    fireEvent.change(editor, { target: { value: '<img src="https://blocked.example/image.png">' } })
+    advance(DELAY)
+    const frame = screen.getByTitle('Preview')
+    const token = frame.getAttribute('srcdoc').match(/name="dehtml-preview-id" content="([^"]+)"/)[1]
+    await act(async () => {
+      window.dispatchEvent(new MessageEvent('message', {
+        source: frame.contentWindow,
+        data: { __dehtmlPreview: true, token, type: 'blocked-resource', directive: 'img-src', blockedURI: 'https://blocked.example/image.png' },
+      }))
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Copy diagnostics' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining('blocked.example')))
+    expect(screen.getByText('Diagnostics copied.')).toHaveAttribute('role', 'status')
+    fireEvent.click(screen.getByRole('button', { name: 'Clear diagnostics' }))
+    expect(screen.queryByRole('heading', { name: /Preview diagnostics/ })).not.toBeInTheDocument()
+    expect(screen.getByText('Diagnostics cleared.')).toHaveAttribute('role', 'status')
   })
 
   it('applies accessible viewport presets without resetting preview content or script controls', () => {
@@ -155,14 +232,14 @@ describe('PreviewerTool', () => {
       fireEvent.change(selector, { target: { value: width } });
       expect(screen.getByRole('option', { name, selected: true })).toBeInTheDocument();
       expect(screen.getByTitle('Preview')).toHaveStyle({ width: width + 'px' });
-      expect(screen.getByTitle('Preview')).toHaveAttribute('srcdoc', code);
-      expect(screen.getByTitle('Preview')).toHaveAttribute('sandbox', '');
+      expect(screen.getByTitle('Preview').getAttribute('srcdoc')).toContain(code);
+      expect(screen.getByTitle('Preview')).toHaveAttribute('sandbox', 'allow-scripts');
       expect(editor).toHaveValue(code);
     }
     fireEvent.click(screen.getByRole('checkbox', { name: /Enable script execution/ }));
     fireEvent.change(selector, { target: { value: '375' } });
     expect(screen.getByTitle('Preview')).toHaveAttribute('sandbox', 'allow-scripts');
-    expect(screen.getByTitle('Preview')).toHaveAttribute('srcdoc', code);
+    expect(screen.getByTitle('Preview').getAttribute('srcdoc')).toContain(code);
     expect(screen.getByTitle('Preview')).toHaveAttribute('referrerpolicy', 'no-referrer');
     expect(screen.getByTitle('Preview')).toHaveStyle({ width: '375px' });
     expect(screen.getByRole('checkbox', { name: /Enable script execution/ })).toBeChecked();
