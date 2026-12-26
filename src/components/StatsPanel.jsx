@@ -7,6 +7,8 @@ const StatsPanel = ({ text }) => {
   const { addToast } = useToast();
   if (!text) return null;
   const { characters, words, lines, bytes } = getTextStatistics(text);
+  const count = (value, label) => `${value} ${label}${value === 1 ? '' : 's'}`;
+  const announcement = `Statistics updated: ${count(characters, 'character')}, ${count(words, 'word')}, ${count(lines, 'line')}, ${count(bytes, 'UTF-8 byte')}.`;
 
   const copySummary = async () => {
     try {
@@ -27,6 +29,7 @@ const StatsPanel = ({ text }) => {
       <div className={styles.divider}></div>
       <div className={styles.statItem}><div className={styles.statValue}>{bytes}</div><div className={styles.statLabel}>UTF-8 bytes</div></div>
       <button type="button" className={styles.copyButton} onClick={copySummary}>Copy statistics</button>
+      <p className={styles.srOnly} role="status" aria-live="polite">{announcement}</p>
     </section>
   );
 };
