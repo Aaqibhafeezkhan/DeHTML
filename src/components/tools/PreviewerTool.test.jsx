@@ -5,6 +5,7 @@ import ToastContainer from '../ToastContainer'
 
 const renderWithToast = child => render(<ToastProvider>{child}<ToastContainer /></ToastProvider>)
 import PreviewerTool from './PreviewerTool'
+import { buildPreviewDocument, normalizePreviewMessage } from './previewerSecurity'
 
 const DELAY = 300
 const advance = ms => act(() => vi.advanceTimersByTime(ms))
@@ -23,7 +24,7 @@ describe('PreviewerTool', () => {
     expect(preview.getAttribute('sandbox')).not.toContain('allow-same-origin')
     const initialPolicy = preview.getAttribute('srcdoc').match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1]
     const initialScriptPolicy = initialPolicy.split(';').find(rule => rule.trim().startsWith('script-src'))
-    expect(initialScriptPolicy).toContain("sha256-FiaFZiwL0Zp+3xxUAMz0khKhhO1E5B8Joe18LlbI7Z0=")
+    expect(initialScriptPolicy).toContain("sha256-zhGD47/cl8WFW39HlCa/thx4PDeHnh8OfjLkAZrrtqo=")
     expect(initialScriptPolicy).not.toContain("'unsafe-inline'")
     expect(preview.getAttribute('sandbox')).not.toContain('allow-same-origin')
     expect(screen.getByRole('checkbox', { name: /Enable script execution/ })).not.toBeChecked()
@@ -189,6 +190,94 @@ describe('PreviewerTool', () => {
       }))
     })
     expect(screen.queryByText('stale')).not.toBeInTheDocument()
+  })
+
+  describe('console diagnostics', () => {
+    const reporter = buildPreviewDocument('', true, 'token').match(/<script>([\s\S]*?)<\/script>/)[1]
+    // Runs the reporter script with stand-ins for the globals of the preview frame.
+    function runReporter() {
+      const console = { error: vi.fn(), warn: vi.fn(), log: vi.fn() }
+      const original = { ...console }
+      const postMessage = vi.fn()
+      new Function('document', 'parent', 'addEventListener', 'console', reporter)(
+        { querySelector: () => ({ content: 'token' }) }, { postMessage }, () => {}, console,
+      )
+      const reports = () => postMessage.mock.calls.map(([data]) => normalizePreviewMessage(data, 'token'))
+      return { console, original, postMessage, reports }
+    }
+
+    it('allows the reporter script by its hash', async () => {
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(reporter))
+      const hash = btoa(String.fromCharCode(...new Uint8Array(digest)))
+      expect(buildPreviewDocument('', false, 'token')).toContain("script-src 'sha256-" + hash + "'")
+    })
+
+    it('does not list a hash next to unsafe-inline, because browsers would then block user scripts', () => {
+      const policy = buildPreviewDocument('', true, 'token').match(/script-src ([^;]*)/)[1]
+      expect(policy).toBe("'unsafe-inline'")
+    })
+
+    it('reports errors and warnings after the original console call', () => {
+      const { console, original, reports } = runReporter()
+      const details = { id: 7 }
+      console.error('Load failed', details)
+      console.warn('Deprecated')
+      console.log('Not reported')
+      expect(original.error).toHaveBeenCalledExactlyOnceWith('Load failed', details)
+      expect(original.warn).toHaveBeenCalledExactlyOnceWith('Deprecated')
+      expect(reports()).toEqual([
+        { type: 'console-error', title: 'Console error', detail: 'Load failed {"id":7}' },
+        { type: 'console-warn', title: 'Console warning', detail: 'Deprecated' },
+      ])
+    })
+
+    it('reads any kind of argument without breaking the page', () => {
+      const { console, reports } = runReporter()
+      const circular = {}
+      circular.self = circular
+      const hostile = { toJSON() { console.error('inside'); throw new Error('no') } }
+      console.error(null, undefined, 1, true, Symbol('s'), new TypeError('bad'), [1, 'a'], () => {})
+      console.error(circular, hostile, Object.create(null))
+      console.error()
+      console.error('one\n  two')
+      expect(reports().map(report => report.detail)).toEqual([
+        'null undefined 1 true Symbol(s) TypeError: bad [1,"a"] () => {}',
+        '[object Object] [object Object] {}',
+        '(empty message)',
+        'one two',
+      ])
+    })
+
+    it('limits the length and the number of reports', () => {
+      const { console, original, postMessage, reports } = runReporter()
+      console.error('x'.repeat(10_000), 'y')
+      console.error(Array.from({ length: 10_000 }, (_, index) => index))
+      expect(postMessage.mock.calls[0][0].message).toHaveLength(500)
+      expect(reports()[1].detail).toBe('[object Array]')
+      for (let index = 0; index < 200; index += 1) console.warn(index)
+      expect(postMessage).toHaveBeenCalledTimes(100)
+      expect(original.warn).toHaveBeenCalledTimes(200)
+      expect(normalizePreviewMessage({ __dehtmlPreview: true, token: 'token', type: 'console-warn', message: 'z'.repeat(9999) }, 'token').detail).toHaveLength(500)
+    })
+
+    it('ignores console messages with a stale token, another source or no text', () => {
+      renderWithToast(<PreviewerTool />)
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: '<p>Test</p>' } })
+      advance(DELAY)
+      const frame = screen.getByTitle('Preview')
+      const token = frame.getAttribute('srcdoc').match(/name="dehtml-preview-id" content="([^"]+)"/)[1]
+      const post = (source, data) => act(() => {
+        window.dispatchEvent(new MessageEvent('message', { source, data: { __dehtmlPreview: true, token, type: 'console-error', ...data } }))
+      })
+      post(frame.contentWindow, { token: 'stale', message: 'stale' })
+      post(window, { message: 'other source' })
+      expect(screen.queryByRole('heading', { name: /Preview diagnostics/ })).not.toBeInTheDocument()
+      post(frame.contentWindow, { message: 'shown' })
+      post(frame.contentWindow, { message: { not: 'text' } })
+      expect(screen.getAllByText('Console error')).toHaveLength(2)
+      expect(screen.getByText('shown')).toBeInTheDocument()
+      expect(screen.getByText('(empty message)')).toBeInTheDocument()
+    })
   })
 
   it('copies bounded diagnostics from an explicit user action and can clear the list', async () => {

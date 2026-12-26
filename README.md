@@ -135,7 +135,7 @@ In CSS mode, the minifier compacts formatting outside quoted values and leaves t
 
 ### Preview HTML, CSS, and JavaScript
 
-The Previewer updates an iframe shortly after you stop editing the input. Clear **Update preview automatically** to pause updates, then select **Render Preview** to apply the current source. Pausing never changes the editor contents. Use the **Preview width** selector to choose Mobile (375px), Tablet (768px), or Desktop (1440px, the default). Narrower screens can scroll horizontally inside the keyboard-focusable preview region; the iframe height remains 300px. For example, you can paste markup with a style block and a script:
+The Previewer updates an iframe shortly after you stop editing the input. Clear **Update preview automatically** to pause updates, then select **Render Preview** to apply the current source. Pausing never changes the editor contents. Use the **Preview width** selector to choose Mobile (375px), Tablet (768px), or Desktop (1440px, the default). Narrower screens can scroll horizontally inside the keyboard-focusable preview region; the iframe height remains 300px. Blocked resources, script errors, and `console.error()` and `console.warn()` calls are listed below the preview; console text is cut after 500 characters, and at most 100 console calls per render are listed. For example, you can paste markup with a style block and a script:
 
 ```html
 <h1 id="title">Hello</h1>
