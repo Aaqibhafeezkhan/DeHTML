@@ -392,6 +392,28 @@ describe('MinifierTool', () => {
   })
 
 
+  it.each([
+    ['a hidden block', '<!--[if mso]>\n  <table>  <tr>  <td>\n<![endif]-->'],
+    ['a condition with operators', '<!--[if (gte mso 9)|(IE)]> <p> Outlook </p> <![endif]-->'],
+    ['a block that other clients also read', '<!--[if !mso]><!-->  <div>  <!-- kept --> <p>web</p>  </div>  <!--<![endif]-->'],
+    ['a block in upper case', '<!--[IF MSO]> <br> <![ENDIF]-->'],
+  ])('preserves %s verbatim', (_case, block) => {
+    expect(minifyHtmlSafely(block)).toBe(block)
+    expect(minifyHtmlSafely(`<div>  ${block}  <p>after</p>  </div>`)).toBe(`<div>${block}<p>after</p></div>`)
+  })
+
+  it('removes ordinary comments around conditional comments', () => {
+    const first = '<!--[if mso]> <b> one </b> <![endif]-->'
+    const second = '<!--[if IE]> <b> two </b> <![endif]-->'
+    const input = `<!-- start -->${first}<!-- [if mso] is only mentioned here -->${second}<!-- end -->`
+    expect(minifyHtmlSafely(input)).toBe(first + second)
+  })
+
+  it('keeps minifying after a conditional comment that is never closed', () => {
+    const input = '<!--[if !mso]><!--><div>  <!-- remove -->  <p>text</p>  </div>'
+    expect(minifyHtmlSafely(input)).toBe('<!--[if !mso]><!--><div><p>text</p></div>')
+  })
+
   it('keeps script termination aligned after Unicode text', () => {
     const input = '<script>const city = "İstanbul";</script>  <p>after</p>'
     expect(minifyHtmlSafely(input)).toBe('<script>const city = "İstanbul";</script><p>after</p>')
