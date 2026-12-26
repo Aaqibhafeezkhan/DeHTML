@@ -1,0 +1,85 @@
+const REPORTER_HASH = "'sha256-FiaFZiwL0Zp+3xxUAMz0khKhhO1E5B8Joe18LlbI7Z0='";
+
+const REPORTER_SCRIPT = `(() => { const token = document.querySelector('meta[name="dehtml-preview-id"]')?.content; const send = (type, details) => parent.postMessage({ __dehtmlPreview: true, token, type, ...details }, "*"); addEventListener("securitypolicyviolation", event => send("blocked-resource", { directive: String(event.violatedDirective || "").slice(0, 100), blockedURI: String(event.blockedURI || "").slice(0, 2048) })); addEventListener("error", event => send("runtime-error", { message: String(event.message || "Preview script error").slice(0, 500), line: Number.isFinite(event.lineno) ? event.lineno : null, column: Number.isFinite(event.colno) ? event.colno : null, filename: String(event.filename || "").slice(0, 2048) })); addEventListener("unhandledrejection", event => send("unhandled-rejection", { message: String(event.reason?.message || event.reason || "Unhandled promise rejection").slice(0, 500) })); })();`;
+
+function escapeAttribute(value) {
+  return String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+}
+
+export function createPreviewToken() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return "preview-" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+}
+
+export function buildPreviewDocument(source, scriptsEnabled, token) {
+  const scriptSources = scriptsEnabled
+    ? REPORTER_HASH + " 'unsafe-inline'"
+    : REPORTER_HASH;
+  const policy = [
+    "default-src 'none'",
+    "script-src " + scriptSources,
+    "style-src 'unsafe-inline' data:",
+    "img-src data: blob:",
+    "font-src data: blob:",
+    "media-src data: blob:",
+    "connect-src 'none'",
+    "frame-src 'none'",
+    "child-src 'none'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+  ].join("; ");
+  const head = '<meta http-equiv="Content-Security-Policy" content="' + escapeAttribute(policy) + '">'
+    + '<meta name="dehtml-preview-id" content="' + escapeAttribute(token) + '">'
+    + '<script>' + REPORTER_SCRIPT + '</script>';
+  const html = String(source ?? "");
+  if (/<head\b[^>]*>/i.test(html)) {
+    return html.replace(/<head\b[^>]*>/i, match => match + head);
+  }
+  if (/<html\b[^>]*>/i.test(html)) {
+    return html.replace(/<html\b[^>]*>/i, match => match + "<head>" + head + "</head>");
+  }
+  return "<!doctype html><html><head>" + head + "</head><body>" + html + "</body></html>";
+}
+
+export function summarizeBlockedResource(value) {
+  const resource = String(value ?? "").trim().slice(0, 2048);
+  if (!resource || resource === "inline" || resource === "eval" || resource === "data" || resource === "blob") {
+    return resource || "unknown resource";
+  }
+  try {
+    const parsed = new URL(resource);
+    return parsed.hostname || parsed.protocol.replace(":", "") || "unknown resource";
+  } catch {
+    return resource.slice(0, 160);
+  }
+}
+
+export function normalizePreviewMessage(data, expectedToken) {
+  if (!data || typeof data !== "object" || data.__dehtmlPreview !== true || data.token !== expectedToken) {
+    return null;
+  }
+  if (data.type === "blocked-resource") {
+    const directive = typeof data.directive === "string" ? data.directive.slice(0, 100) : "resource policy";
+    return {
+      type: "blocked-resource",
+      title: "Blocked resource",
+      detail: summarizeBlockedResource(data.blockedURI),
+      directive,
+    };
+  }
+  if (data.type === "runtime-error" || data.type === "unhandled-rejection") {
+    const message = typeof data.message === "string" ? data.message.slice(0, 500) : "Preview script error";
+    const line = Number.isInteger(data.line) && data.line > 0 ? data.line : null;
+    const column = Number.isInteger(data.column) && data.column > 0 ? data.column : null;
+    return {
+      type: data.type,
+      title: data.type === "runtime-error" ? "Runtime error" : "Unhandled promise rejection",
+      detail: message,
+      location: line ? "Line " + line + (column ? ", column " + column : "") : "",
+    };
+  }
+  return null;
+}
