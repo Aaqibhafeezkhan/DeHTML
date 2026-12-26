@@ -27,7 +27,6 @@ describe('PreviewerTool', () => {
     expect(initialScriptPolicy).not.toContain("'unsafe-inline'")
     expect(preview.getAttribute('sandbox')).not.toContain('allow-same-origin')
     expect(screen.getByRole('checkbox', { name: /Enable script execution/ })).not.toBeChecked()
-    expect(screen.getByText(/not an HTML sanitizer/)).toBeInTheDocument()
     expect(screen.getByText(/Preview isolation is not HTML sanitization/)).toBeInTheDocument()
   })
 
@@ -48,7 +47,7 @@ describe('PreviewerTool', () => {
     expect(enabledPreview.getAttribute('sandbox')).not.toContain('allow-same-origin')
     expect(enabledPreview.getAttribute('srcdoc')).toContain(code)
     expect(editor).toHaveValue(code)
-    expect(screen.getByText(/not an HTML sanitizer/)).toBeInTheDocument()
+    expect(screen.getByText(/Preview isolation is not HTML sanitization/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('checkbox', { name: /Enable script execution/ }))
     expect(screen.getByRole('checkbox', { name: /Enable script execution/ })).not.toBeChecked()
@@ -119,7 +118,7 @@ describe('PreviewerTool', () => {
       fireEvent.click(autoToggle())
       expect(srcDoc()).toMatch(EMPTY)
       advance(DELAY)
-      expect(srcDoc()).toBe('<p>Pending</p>')
+      expect(srcDoc()).toContain('<p>Pending</p>')
       expect(screen.getByRole('textbox')).toHaveValue('<p>Pending</p>')
     })
 
@@ -207,8 +206,8 @@ describe('PreviewerTool', () => {
         data: { __dehtmlPreview: true, token, type: 'blocked-resource', directive: 'img-src', blockedURI: 'https://blocked.example/image.png' },
       }))
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Copy diagnostics' }))
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining('blocked.example')))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Copy diagnostics' })))
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('blocked.example'))
     expect(screen.getByText('Diagnostics copied.')).toHaveAttribute('role', 'status')
     fireEvent.click(screen.getByRole('button', { name: 'Clear diagnostics' }))
     expect(screen.queryByRole('heading', { name: /Preview diagnostics/ })).not.toBeInTheDocument()

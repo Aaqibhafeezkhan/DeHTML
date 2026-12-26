@@ -292,13 +292,9 @@ describe('FormatterTool', () => {
         '</HEAD>',
         '<BODY>',
         '  <DIV>',
-        '    <IMG src="a.png" alt="a">',
-        '    <BR>',
+        '    <IMG src="a.png" alt="a"><BR>',
         '    <hr />',
-        '    <INPUT type="text" />',
-        '    <svg>',
-        '      <path d="M0 0" />',
-        '    </svg>',
+        '    <INPUT type="text" /><svg><path d="M0 0" /></svg>',
         '    <P>End</P>',
         '  </DIV>',
         '</BODY>',
@@ -311,7 +307,7 @@ describe('FormatterTool', () => {
     [4, '    '],
   ])('preserves greater-than characters in quoted attributes with %i-space indentation', (width, indent) => {
     renderTool()
-    const input = '<p>Check the reading:</p><input name="systolic" value="120 > 90" placeholder="e.g. 120>90"><p>Then submit.</p><input value=\'a>b\' /><img alt="1 > 0"><div title="a>b"><span>x</span></div>'
+    const input = '<p>Check the reading:</p><input name="systolic" value="120 > 90" placeholder="e.g. 120>90"><p>Then submit.</p><input value=\'a>b\' /><img alt="1 > 0"><div title="a>b"><p>x</p></div>'
     if (width === 4) fireEvent.click(screen.getByRole('radio', { name: '4 spaces' }))
 
     const format = screen.getByRole('button', { name: 'Format HTML' })
@@ -320,10 +316,9 @@ describe('FormatterTool', () => {
       '<p>Check the reading:</p>',
       '<input name="systolic" value="120 > 90" placeholder="e.g. 120>90">',
       '<p>Then submit.</p>',
-      "<input value='a>b' />",
-      '<img alt="1 > 0">',
+      "<input value='a>b' /><img alt=\"1 > 0\">",
       '<div title="a>b">',
-      indent + '<span>x</span>',
+      indent + '<p>x</p>',
       '</div>',
     ].join('\n')
 

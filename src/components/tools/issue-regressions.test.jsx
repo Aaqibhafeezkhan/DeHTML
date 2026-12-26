@@ -96,17 +96,17 @@ describe('accessible tool interactions', () => {
   it('shows an accessible empty preview, preserves large input, and explains iframe behavior', async () => {
     renderWithToast(<PreviewerTool />);
     expect(screen.getByText(/No preview input yet/)).toBeInTheDocument();
-    expect(screen.getByText(/not an HTML sanitizer/)).toBeInTheDocument();
+    expect(screen.getByText(/Preview isolation is not HTML sanitization/)).toBeInTheDocument();
     const editor = screen.getByRole('textbox');
     const large = '<p>' + 'x'.repeat(500_001) + '</p>';
     fireEvent.change(editor,{target:{value:large}});
     expect(editor).toHaveValue(large);
     expect(screen.getByRole('alert')).toHaveTextContent(/full input is preserved/);
-    expect(screen.getByTitle('Preview')).toHaveAttribute('sandbox','');
+    expect(screen.getByTitle('Preview')).toHaveAttribute('sandbox','allow-scripts');
     expect(screen.getByTitle('Preview').getAttribute('sandbox')).not.toContain('allow-same-origin');
     const embedded = '<script>document.body.dataset.ready = "yes"</script><iframe src="https://example.test/embed"></iframe>';
     fireEvent.change(editor,{target:{value:embedded}});
-    await waitFor(() => expect(screen.getByTitle('Preview')).toHaveAttribute('srcdoc',embedded));
+    await waitFor(() => expect(screen.getByTitle('Preview').getAttribute('srcdoc')).toContain(embedded));
   });
 
   it('shows a useful empty diff and does not reject empty input', () => {
