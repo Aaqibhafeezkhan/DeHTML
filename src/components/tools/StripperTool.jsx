@@ -23,7 +23,22 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
       if (last?.preserve === preserve) last.text += text;
       else runs.push({ text, preserve });
     };
-    const extract = (node, inWhitespaceSensitive = false) => {
+    // Counts the items of a list and returns the text in front of each one.
+    const createMarker = (list, depth) => {
+      const indent = '  '.repeat(depth);
+      if (list.nodeName === 'UL') return () => indent + '- ';
+      const step = list.hasAttribute('reversed') ? -1 : 1;
+      const items = [...list.children].filter(child => child.nodeName === 'LI').length;
+      const start = Number.parseInt(list.getAttribute('start'), 10);
+      let next = Number.isNaN(start) ? (step < 0 ? items : 1) : start;
+      return item => {
+        const value = Number.parseInt(item.getAttribute('value'), 10);
+        const number = Number.isNaN(value) ? next : value;
+        next = number + step;
+        return indent + number + '. ';
+      };
+    };
+    const extract = (node, inWhitespaceSensitive = false, listDepth = 0, marker = null) => {
       if (node.nodeType === Node.TEXT_NODE) {
         append(node.nodeValue, inWhitespaceSensitive);
         return;
@@ -43,10 +58,13 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
       const preserve = inWhitespaceSensitive || whitespaceSensitive.has(node.nodeName);
       const cell = !inWhitespaceSensitive && (node.nodeName === 'TD' || node.nodeName === 'TH');
       if (block) append('\n', false);
+      if (block && marker && node.nodeName === 'LI') append(marker(node), 'marker');
+      const isList = node.nodeName === 'UL' || node.nodeName === 'OL';
+      const childMarker = isList ? createMarker(node, listDepth) : null;
       const href = includeLinks && node.nodeName === 'A' ? node.getAttribute('href')?.trim() : '';
       const start = href ? runs.length : 0;
       const offset = href ? runs.at(-1)?.text.length ?? 0 : 0;
-      node.childNodes.forEach(child => extract(child, preserve));
+      node.childNodes.forEach(child => extract(child, preserve, listDepth + (isList ? 1 : 0), childMarker));
       if (href) {
         const label = runs.slice(Math.max(0, start - 1)).map(run => run.text).join('').slice(offset).trim();
         if (!label) append(href, preserve);
@@ -58,9 +76,12 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
     extract(temp);
     // Normalize only ordinary text; global trimming would erase actual content at the edges.
     return runs.map(({ text, preserve }, index) => {
+      const next = runs[index + 1];
+      if (preserve === 'marker') return next && (next.text.trim() || !next.text.includes('\n')) ? text : text.trimEnd();
       if (preserve) return text;
       let normalized = text.replace(/[ \t]*\n[ \t]*/g, '\n').replace(/\n{2,}/g, '\n');
-      if (index === 0) normalized = normalized.trimStart();
+      // An item starts right after its marker, but an empty item still ends its line.
+      if (index === 0 || (runs[index - 1].preserve === 'marker' && normalized.trim())) normalized = normalized.trimStart();
       if (index === runs.length - 1) normalized = normalized.trimEnd();
       return normalized;
     }).join('');
