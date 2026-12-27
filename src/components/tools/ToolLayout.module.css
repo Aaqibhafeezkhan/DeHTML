@@ -161,6 +161,30 @@
   font-size: 0.85rem;
 }
 
+/* Stands in for a run of unchanged lines in the diff. */
+.diffToggle {
+  display: block;
+  width: 100%;
+  margin-bottom: 2px;
+  padding: 0.25rem 0.5rem;
+  background: none;
+  border: 1px dashed var(--border-subtle);
+  border-radius: 4px;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.diffToggle:hover {
+  color: var(--text-primary);
+}
+
+.diffToggle:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 /* Line numbers stay out of manual text selections, like the copied diff. */
 .diffGutter {
   flex: 0 0 var(--diff-gutter-width, 4ch);

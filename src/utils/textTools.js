@@ -37,6 +37,34 @@ export function countDiffLines(lines) {
   return counts;
 }
 
+/** Runs of up to this many unchanged lines are always shown in full. */
+export const MAX_UNCOLLAPSED_LINES = 10;
+/** Unchanged lines that stay visible at each end of a collapsed run. */
+export const DIFF_CONTEXT_LINES = 3;
+
+/**
+ * Splits a `computeTextDiff` result into `{ start, lines, collapsed }` groups for display.
+ * Together the groups hold every line once, in order; `start` is the index of their first line.
+ */
+export function groupDiffLines(lines) {
+  const groups = [];
+  const add = (start, end, collapsed) => groups.push({ start, lines: lines.slice(start, end), collapsed });
+  let shownFrom = 0;
+  let index = 0;
+  while (index < lines.length) {
+    let end = index;
+    while (end < lines.length && lines[end].type === 'equal') end += 1;
+    if (end - index > MAX_UNCOLLAPSED_LINES) {
+      add(shownFrom, index + DIFF_CONTEXT_LINES, false);
+      add(index + DIFF_CONTEXT_LINES, end - DIFF_CONTEXT_LINES, true);
+      shownFrom = end - DIFF_CONTEXT_LINES;
+    }
+    index = Math.max(end, index + 1);
+  }
+  if (shownFrom < lines.length) add(shownFrom, lines.length, false);
+  return groups;
+}
+
 const MAX_DIFF_CELLS = 1_000_000;
 
 export function computeTextDiff(original, modified, ignoreWhitespace = false, ignoreBlankLines = false) {
