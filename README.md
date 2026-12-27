@@ -131,7 +131,7 @@ JavaScript mode preserves string, template text, and regular-expression contents
 <div><span>Hello</span> <strong>world</strong></div>
 ```
 
-In CSS mode, the minifier compacts formatting outside quoted values and leaves their contents unchanged, including spaces and escapes in `content`, quoted `url(...)` values, and `@property` descriptors such as `syntax`. Ordinary CSS comments are removed; license comments starting with `/*!` are kept verbatim.
+In CSS mode, the minifier compacts formatting outside quoted values and leaves their contents unchanged, including spaces and escapes in `content`, quoted `url(...)` values, and `@property` descriptors such as `syntax`. In custom property values such as `--gap: { a : b }`, only the ends are trimmed and other whitespace is shortened to one space, because what the value is used for is not known. Ordinary CSS comments are removed; an empty `/**/` stays in a custom property where two tokens would otherwise join; license comments starting with `/*!` are kept verbatim.
 
 ### Preview HTML, CSS, and JavaScript
 

@@ -119,8 +119,46 @@ describe('minifyCss', () => {
     ['container conditions', '@container style(color: red) { .a { b : c } }', '@container style(color:red){.a{b:c}}'],
     ['media conditions nested in rules', '.a { @media (min-width : 600px) { &:hover { b : c } & :is(.d :hover) { e : f } } }', '.a{@media (min-width:600px){&:hover{b:c}& :is(.d :hover){e:f}}}'],
     ['functions in declaration values', '.a { background: url(a : b); color: var(--x, red); width: calc(100% - 10px) }', '.a{background:url(a:b);color:var(--x,red);width:calc(100% - 10px)}'],
-    ['functions in custom properties', '.a { --x: foo(a : b) }', '.a{--x:foo(a:b)}'],
   ])('still strips whitespace around colons in %s', (_, input, expected) => {
     expect(minifyCss(input)).toBe(expected)
+  })
+
+  it.each([
+    ['braces and semicolons', '.a { --x: { color : red ; b: c; } ; color : blue; }', '.a{--x:{ color : red ; b: c; };color:blue;}'],
+    ['semicolons in brackets', '.a { --x: [ a ; b ] ( c ; } d ) ; color : red }', '.a{--x:[ a ; b ] ( c ; } d );color:red}'],
+    ['selector-like values', '.a { --x: .b :hover , .c:focus; --y: foo(a : b) }', '.a{--x:.b :hover , .c:focus;--y:foo(a : b)}'],
+    ['quoted values', `.a { --x: "a  ;  }"  '/* b */' ; color : red }`, `.a{--x:"a  ;  }" '/* b */';color:red}`],
+    ['escaped punctuation', '.a { --x: a\\;b\\}c\\{ d\\"e ; color : red }', '.a{--x:a\\;b\\}c\\{ d\\"e;color:red}'],
+    ['an escaped space at the end', '.a { --x: a\\ ; --y: \\26 ; color : red }', '.a{--x:a\\ ;--y:\\26 ;color:red}'],
+    ['unquoted URLs', '.a { --x: url( a;b/*c*/d ) ; color : red }', '.a{--x:url( a;b/*c*/d );color:red}'],
+    ['var() fallbacks', '.a { --x: var( --y , ) var(--z,{ a : b }); color: var(--x , red) }', '.a{--x:var( --y , ) var(--z,{ a : b });color:var(--x,red)}'],
+    ['empty values', '.a { --x: ; --y:; --z: /* none */; color : red }', '.a{--x:;--y:;--z:;color:red}'],
+    ['nested at-rules', '@media (min-width : 1px) { .a { @supports (display : grid) { --x: { b :hover } ; } & :hover { --y: a  b } } }', '@media (min-width:1px){.a{@supports (display:grid){--x:{ b :hover };}& :hover{--y:a b}}}'],
+    ['the case and the escapes of names', '.a { --Main\\:Color  :  Red  Blue !important }', '.a{--Main\\:Color:Red Blue !important}'],
+    ['a value at the end of the input', '.a { --x: { b : c', '.a{--x:{ b : c'],
+    ['hex escapes in names', '.a { --\\26 b\\26  : c :d }', '.a{--\\26 b\\26 :c :d}'],
+  ])('preserves custom properties with %s', (_, input, expected) => {
+    expect(minifyCss(input)).toBe(expected)
+    expect(minifyCss(expected)).toBe(expected)
+  })
+
+  it('removes comments in custom properties without joining the tokens around them', () => {
+    const input = '.a { /* one */ --x: /* two */ 1/* three */px /* four */ a, /* five */ b/* six */(c/* seven */) /* eight */; }'
+    expect(minifyCss(input)).toBe('.a{--x:1/**/px a, b/**/(c);}')
+  })
+
+  it.each([
+    ['comments before the colon', '.a { --x /* a : b */ : red ; --y/*! k : */ : a :b ; color : blue }', '.a{--x:red;--y/*! k : */:a :b;color:blue}'],
+    ['type selectors', '--foo .b { color : red } .c { d : e }', '--foo .b{color:red}.c{d:e}'],
+    ['names without a value', '.a { --x ; color : red } .b { --y } .c { d : e }', '.a{--x;color:red}.b{--y}.c{d:e}'],
+    ['an unfinished name', '.a { b : c } ; --x', '.a{b:c};--x'],
+  ])('reads names that start with two dashes correctly with %s', (_, input, expected) => {
+    expect(minifyCss(input)).toBe(expected)
+    expect(minifyCss(expected)).toBe(expected)
+  })
+
+  it('keeps license comments in and before custom properties', () => {
+    const input = '.a { /*! one */ --x: a  /*!  two ; } */  b ; color : red }'
+    expect(minifyCss(input)).toBe('.a{/*! one */ --x:a /*!  two ; } */ b;color:red}')
   })
 })

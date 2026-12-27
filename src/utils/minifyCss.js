@@ -1,6 +1,61 @@
 // Escapes ("\}", "\;") are opaque too, so an escaped delimiter is not read as CSS structure.
 const quotedStringOrComment = /"(?:\\[\s\S]|[^"\\])*(?:"|\\?$)|'(?:\\[\s\S]|[^'\\])*(?:'|\\?$)|\/\*[\s\S]*?\*\/|\\[\s\S]/g
 const sourceMapDirective = /^\/\*[@#]\s*sourceMappingURL=\S*\s*\*\/$/
+const isRetainedComment = comment => comment.startsWith('/*!') || sourceMapDirective.test(comment)
+
+const escape = /\\(?:[\da-f]{1,6}(?:\r\n|\s)?|[\s\S])/
+// The parts of a stylesheet that matter for finding where declarations start.
+const stylesheetPart = [
+  quotedStringOrComment, escape, /[{};]/, /\s+/, /[^\s{};"'\\/]+|\//,
+].map(part => part.source).join('|')
+// A custom property name with its ':'. Only whitespace and comments can be in between.
+// The space after a hex escape such as '\26 ' belongs to the name.
+const customPropertyStart = /(--(?:[-\w\u0080-\uffff]|\\[^\r\n\f]|(?<=\\[\da-f]{1,6})\s)*)((?:\s|\/\*(?:[^*]|\*(?!\/))*\*\/)*):/iy
+// The parts of a custom property value. An unquoted url() is a single token.
+const valuePart = [
+  quotedStringOrComment, /(?<![-\w\\])url\((?!\s*["'])(?:\\[\s\S]|[^)\\])*\)/, escape, /\s+/, /[\s\S]/,
+].map(part => part.source).join('|')
+const closers = { '{': '}', '(': ')', '[': ']' }
+
+// Reads the value of a custom property from its ':' to the ';' or '}' that ends it.
+// The value can hold any tokens, and what they mean is not known here. So whitespace
+// only gets shorter, and a comment that separates two tokens leaves something behind.
+function readCustomPropertyValue(css, start) {
+  const pattern = new RegExp(valuePart, 'gi')
+  pattern.lastIndex = start
+  const open = []
+  let value = ''
+  let last = ''
+  let space = false
+  let comment = false
+  let end = css.length
+
+  for (let match; (match = pattern.exec(css)); ) {
+    const token = match[0]
+    if (open.length === 0 && (token === ';' || token === '}')) {
+      end = match.index
+      break
+    }
+    if (/^\s/.test(token)) {
+      space = true
+      continue
+    }
+    if (token.startsWith('/*') && !isRetainedComment(token)) {
+      comment = true
+      continue
+    }
+
+    if (space && value) value += ' '
+    else if (comment && value && !'{}[](),:;'.includes(last) && !'{}[]),:;'.includes(token)) value += '/**/'
+    space = false
+    comment = false
+    value += token
+    last = token
+    if (Object.hasOwn(closers, token)) open.push(closers[token])
+    else if (token === open.at(-1)) open.pop()
+  }
+  return { value, end }
+}
 
 // Tracks whether the scan is inside a declaration block, so a ':' can be told
 // apart: in a selector, whitespace before it can be a descendant combinator
@@ -120,11 +175,31 @@ export function minifyCss(css) {
     return compactFormatting(text, context)
   }
 
-  for (const { 0: token, index } of css.matchAll(quotedStringOrComment)) {
+  const pattern = new RegExp(stylesheetPart, 'gi')
+  let startsDeclaration = true
+  for (let match; (match = pattern.exec(css)); ) {
+    const { 0: token, index } = match
+    const isComment = token.startsWith('/*')
+    customPropertyStart.lastIndex = index
+    const property = startsDeclaration && customPropertyStart.exec(css)
+    if (property) {
+      const [start, name, gap] = property
+      const { value, end } = readCustomPropertyValue(css, index + start.length)
+      const beforeName = flush(outside + css.slice(cursor, index))
+      const comments = (gap.match(quotedStringOrComment) ?? []).filter(isRetainedComment).join('')
+      output += `${beforeName}${name}${comments}:${value}`
+      outside = ''
+      cursor = end
+      pattern.lastIndex = end
+      continue
+    }
+    if (!isComment && !/^\s/.test(token)) startsDeclaration = /^[{};]$/.test(token)
+    if (!isComment && !/^["']/.test(token)) continue
+
     outside += css.slice(cursor, index)
     cursor = index + token.length
-    if (token.startsWith('/*')) {
-      if (token.startsWith('/*!') || sourceMapDirective.test(token)) {
+    if (isComment) {
+      if (isRetainedComment(token)) {
         retainedChunks.push({ text: outside, token })
         outside = ''
       }
