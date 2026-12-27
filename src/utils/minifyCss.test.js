@@ -36,6 +36,30 @@ describe('minifyCss', () => {
     expect(minifyCss(`.a { ${quoted}; /* drop */ }`)).toBe('.a{content:"not /* a comment */ or /*! a license */";}')
   })
 
+  it('treats an escaped brace in a custom property value as text, not a block boundary', () => {
+    expect(minifyCss('.a { --x: a\\}  ; color : red }')).toBe('.a{--x:a\\};color:red}')
+  })
+
+  it.each([
+    ['an escaped semicolon in a custom property value', '.a { --x: a\\;b ; color : red }', '.a{--x:a\\;b;color:red}'],
+    ['escaped spaces and hex escapes in a custom property value', '.a { --x: \\31 0 ; color : red }', '.a{--x:\\31 0;color:red}'],
+    ['a removed comment inside a custom property value', '.a { --x: a /* c */ b ; color : red }', '.a{--x:a b;color:red}'],
+    ['a retained comment inside a custom property value', '.a { --x: a /*! keep */ b ; color : red }', '.a{--x:a /*! keep */ b;color:red}'],
+    ['a quoted var() fallback', '.a { --x: var(--y, "a  b") ; color : red }', '.a{--x:var(--y,"a  b");color:red}'],
+    ['an escaped brace in a custom property inside a nested at-rule', '@media (min-width : 1px) { .a { --x : a\\} ; color : red } }', '@media (min-width:1px){.a{--x:a\\};color:red}}'],
+  ])('preserves %s', (_, input, expected) => {
+    expect(minifyCss(input)).toBe(expected)
+  })
+
+  it.each([
+    ['an escaped colon in a class name', '.sm\\:p-4 { padding: 1rem }', '.sm\\:p-4{padding:1rem}'],
+    ['an escaped space inside a selector', '.a\\ b { color: red }', '.a\\ b{color:red}'],
+    ['an escaped space before a brace', '.a\\  { color: red }', '.a\\ {color:red}'],
+    ['a hex escape in a selector', '.\\31 0 { color: red }', '.\\31 0{color:red}'],
+  ])('keeps %s in selectors', (_, input, expected) => {
+    expect(minifyCss(input)).toBe(expected)
+  })
+
   it('compacts @property descriptors without rewriting the custom property name', () => {
     const input = '@property --brand-color { syntax: "<color>" ; inherits : false ; initial-value: red; }'
     expect(minifyCss(input)).toBe('@property --brand-color{syntax:"<color>";inherits:false;initial-value:red;}')

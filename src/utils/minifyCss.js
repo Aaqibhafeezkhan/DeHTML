@@ -1,4 +1,5 @@
-const quotedStringOrComment = /"(?:\\[\s\S]|[^"\\])*(?:"|\\?$)|'(?:\\[\s\S]|[^'\\])*(?:'|\\?$)|\/\*[\s\S]*?\*\//g
+// Escapes ("\}", "\;") are opaque too, so an escaped delimiter is not read as CSS structure.
+const quotedStringOrComment = /"(?:\\[\s\S]|[^"\\])*(?:"|\\?$)|'(?:\\[\s\S]|[^'\\])*(?:'|\\?$)|\/\*[\s\S]*?\*\/|\\[\s\S]/g
 const sourceMapDirective = /^\/\*[@#]\s*sourceMappingURL=\S*\s*\*\/$/
 
 // Tracks whether the scan is inside a declaration block, so a ':' can be told
