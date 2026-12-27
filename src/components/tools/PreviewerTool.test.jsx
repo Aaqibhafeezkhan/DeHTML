@@ -303,6 +303,70 @@ describe('PreviewerTool', () => {
     expect(screen.getByText('Diagnostics cleared.')).toHaveAttribute('role', 'status')
   })
 
+  describe('diagnostic announcements', () => {
+    const ANNOUNCEMENT_DELAY = 500
+    const announced = () => screen.queryByText(/new preview diagnostic/i, { selector: '[role="status"]' })?.textContent ?? ''
+    const report = (message, type = 'runtime-error') => {
+      const frame = screen.getByTitle('Preview')
+      const token = frame.getAttribute('srcdoc').match(/name="dehtml-preview-id" content="([^"]+)"/)[1]
+      act(() => {
+        window.dispatchEvent(new MessageEvent('message', {
+          source: frame.contentWindow,
+          data: { __dehtmlPreview: true, token, type, message },
+        }))
+      })
+    }
+    beforeEach(() => {
+      renderWithToast(<PreviewerTool />)
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: '<p>Test</p>' } })
+      advance(DELAY)
+    })
+
+    it('announces what is new, not the whole list', () => {
+      expect(announced()).toBe('')
+      report('first')
+      expect(announced()).toBe('')
+      advance(ANNOUNCEMENT_DELAY)
+      expect(announced()).toBe('New preview diagnostic: Runtime error.')
+
+      report('second', 'unhandled-rejection')
+      expect(announced()).toBe('')
+      report('third')
+      advance(ANNOUNCEMENT_DELAY)
+      expect(announced()).toBe('2 new preview diagnostics.')
+      expect(screen.getByRole('heading', { name: 'Preview diagnostics (3)' })).toBeInTheDocument()
+      expect(screen.getByRole('list').closest('[aria-live]')).toBeNull()
+    })
+
+    it('keeps announcing when the list has reached its limit', () => {
+      for (let index = 0; index < 60; index += 1) report('error ' + index)
+      advance(ANNOUNCEMENT_DELAY)
+      expect(announced()).toBe('60 new preview diagnostics.')
+      expect(screen.getAllByRole('listitem')).toHaveLength(50)
+      report('one more')
+      advance(ANNOUNCEMENT_DELAY)
+      expect(announced()).toBe('New preview diagnostic: Runtime error.')
+    })
+
+    it.each([
+      ['Clear diagnostics', () => fireEvent.click(screen.getByRole('button', { name: 'Clear diagnostics' }))],
+      ['an edit', () => fireEvent.change(screen.getByRole('textbox'), { target: { value: '<p>Other</p>' } })],
+      ['Clear Editor', () => fireEvent.click(screen.getByRole('button', { name: 'Clear Editor' }))],
+      ['the script setting', () => fireEvent.click(screen.getByRole('checkbox', { name: 'Enable script execution' }))],
+    ])('drops old and waiting announcements after %s', (_name, clear) => {
+      report('announced')
+      advance(ANNOUNCEMENT_DELAY)
+      report('waiting')
+      clear()
+      expect(announced()).toBe('')
+      advance(ANNOUNCEMENT_DELAY * 2)
+      expect(announced()).toBe('')
+      report('fresh')
+      advance(ANNOUNCEMENT_DELAY)
+      expect(announced()).toBe('New preview diagnostic: Runtime error.')
+    })
+  })
+
   it('applies accessible viewport presets without resetting preview content or script controls', () => {
     renderWithToast(<PreviewerTool />);
     const editor = screen.getByRole('textbox');

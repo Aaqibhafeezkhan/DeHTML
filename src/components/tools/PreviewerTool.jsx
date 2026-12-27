@@ -10,6 +10,7 @@ const PREVIEW_DELAY_MS = 300;
 const EMPTY_PREVIEW = '<!doctype html><html lang="en"><body><p>Enter HTML to see a preview.</p></body></html>';
 const DEMO = '<h1>Hello Previewer!</h1>\n<style>\n  h1 { color: #ec4899; }\n</style>';
 const MAX_DIAGNOSTICS = 50;
+const ANNOUNCEMENT_DELAY_MS = 500;
 
 export default function PreviewerTool() {
   const [code, setCode] = useState('');
@@ -20,8 +21,10 @@ export default function PreviewerTool() {
   const [previewToken, setPreviewToken] = useState(createPreviewToken);
   const [diagnostics, setDiagnostics] = useState([]);
   const [diagnosticStatus, setDiagnosticStatus] = useState('');
+  const [announcement, setAnnouncement] = useState('');
   const previewFrameRef = useRef(null);
   const nextDiagnosticId = useRef(0);
+  const unannounced = useRef({ count: 0, timer: undefined });
   const { addToast } = useToast();
 
   useEffect(() => {
@@ -43,31 +46,52 @@ export default function PreviewerTool() {
         { ...diagnostic, id: ++nextDiagnosticId.current },
       ].slice(-MAX_DIAGNOSTICS));
       setDiagnosticStatus('');
+      // A page can report many diagnostics at once, so they are announced together, as a count.
+      const pending = unannounced.current;
+      pending.count += 1;
+      setAnnouncement('');
+      clearTimeout(pending.timer);
+      pending.timer = setTimeout(() => {
+        setAnnouncement(pending.count === 1
+          ? 'New preview diagnostic: ' + diagnostic.title + '.'
+          : pending.count + ' new preview diagnostics.');
+        pending.count = 0;
+      }, ANNOUNCEMENT_DELAY_MS);
     };
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
   }, [code, renderedCode, previewToken]);
 
+  useEffect(() => {
+    const pending = unannounced.current;
+    return () => clearTimeout(pending.timer);
+  }, []);
+
+  const resetDiagnostics = (status = '') => {
+    clearTimeout(unannounced.current.timer);
+    unannounced.current.count = 0;
+    setAnnouncement('');
+    setDiagnostics([]);
+    setDiagnosticStatus(status);
+  };
+
   const previewDocument = buildPreviewDocument(renderedCode || EMPTY_PREVIEW, scriptsEnabled, previewToken);
 
   const handleCodeChange = event => {
     setCode(event.target.value);
-    setDiagnostics([]);
-    setDiagnosticStatus('');
+    resetDiagnostics();
   };
 
   const renderNow = () => {
     setRenderedCode(code);
     setPreviewToken(createPreviewToken());
-    setDiagnostics([]);
-    setDiagnosticStatus('');
+    resetDiagnostics();
   };
 
   const handleScriptsChange = event => {
     setScriptsEnabled(event.target.checked);
     setPreviewToken(createPreviewToken());
-    setDiagnostics([]);
-    setDiagnosticStatus('');
+    resetDiagnostics();
   };
 
   const handleDownload = () => {
@@ -156,13 +180,14 @@ export default function PreviewerTool() {
               referrerPolicy="no-referrer"
             />
           </div>
+          <p className={previewStyles.srOnly} role="status" aria-live="polite">{announcement}</p>
           {diagnostics.length > 0 && (
             <section className={previewStyles.diagnostics} aria-labelledby="previewer-diagnostics-heading">
               <div className={previewStyles.diagnosticsHeader}>
                 <h3 id="previewer-diagnostics-heading">Preview diagnostics ({diagnostics.length})</h3>
                 <div className={previewStyles.diagnosticsActions}>
                   <button type="button" className={styles.btnSecondary} onClick={copyDiagnostics}>Copy diagnostics</button>
-                  <button type="button" className={styles.btnOutline} onClick={() => { setDiagnostics([]); setDiagnosticStatus('Diagnostics cleared.'); }}>Clear diagnostics</button>
+                  <button type="button" className={styles.btnOutline} onClick={() => resetDiagnostics('Diagnostics cleared.')}>Clear diagnostics</button>
                 </div>
               </div>
               <ul className={previewStyles.diagnosticsList}>
@@ -181,8 +206,8 @@ export default function PreviewerTool() {
         </div>
       </div>
       <div className={styles.actions}>
-        <button onClick={() => { setCode(''); setDiagnostics([]); setDiagnosticStatus(''); }} className={styles.btnOutline}>Clear Editor</button>
-        <button onClick={() => { setCode(DEMO); setDiagnostics([]); setDiagnosticStatus(''); }} className={styles.btnSecondary}>Load Demo</button>
+        <button onClick={() => { setCode(''); resetDiagnostics(); }} className={styles.btnOutline}>Clear Editor</button>
+        <button onClick={() => { setCode(DEMO); resetDiagnostics(); }} className={styles.btnSecondary}>Load Demo</button>
         <button onClick={handleDownload} disabled={!code} className={styles.btnPrimary}>Download HTML</button>
       </div>
     </div>
