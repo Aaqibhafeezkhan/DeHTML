@@ -53,10 +53,17 @@ const blockElements = new Set([
 ]);
 // Start tags that end an open element whose end tag was left out.
 const termEnders = new Set(['dt', 'dd']);
+const rubyEnders = new Set(['rb', 'rt', 'rtc', 'rp']);
 const optionalEndTags = new Map([
   ['li', new Set(['li'])],
   ['dt', termEnders],
   ['dd', termEnders],
+  ['option', new Set(['option', 'optgroup'])],
+  ['optgroup', new Set(['optgroup'])],
+  ['rb', rubyEnders],
+  ['rt', rubyEnders],
+  ['rp', rubyEnders],
+  ['rtc', new Set(['rb', 'rtc', 'rp'])],
   ['p', new Set([
     'address','article','aside','blockquote','center','dd','details','dialog','dir','div','dl','dt',
     'fieldset','figcaption','figure','footer','form','h1','h2','h3','h4','h5','h6','header','hgroup',

@@ -598,4 +598,47 @@ describe('FormatterTool', () => {
     expect(screen.getByLabelText('Formatted HTML:')).toHaveValue(expected.join('\n'))
   })
 
+  it('closes omitted option, optgroup and ruby end tags before indenting', () => {
+    renderTool()
+    const input = screen.getByLabelText('Input HTML:')
+    const output = screen.getByLabelText('Formatted HTML:')
+    const format = html => {
+      fireEvent.change(input, { target: { value: html } })
+      fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+      return output.value
+    }
+
+    // Omitted end tags close at the next sibling, so the paragraph stays at the wrapper's depth.
+    expect(format('<div><select><option>1<option>2</select></div><p>after</p>'))
+      .toBe('<div><select><option>1<option>2</select></div>\n<p>after</p>')
+    expect(format('<div><select><optgroup label="A"><option>1<optgroup label="B"><option>2</select></div><p>after</p>'))
+      .toBe('<div><select><optgroup label="A"><option>1<optgroup label="B"><option>2</select></div>\n<p>after</p>')
+    expect(format('<div><ruby>漢<rp>(<rt>kan<rp>)</ruby></div><p>after</p>'))
+      .toBe('<div><ruby>漢<rp>(<rt>kan<rp>)</ruby></div>\n<p>after</p>')
+    expect(format('<div><ruby>漢<rb>字<rt>kan</ruby></div><p>after</p>'))
+      .toBe('<div><ruby>漢<rb>字<rt>kan</ruby></div>\n<p>after</p>')
+    expect(format('<div><ruby>漢<rtc>x<rb>字</ruby></div><p>after</p>'))
+      .toBe('<div><ruby>漢<rtc>x<rb>字</ruby></div>\n<p>after</p>')
+    expect(format('<div><ruby>漢<rb>字<rtc>x<rp>(</ruby></div><p>after</p>'))
+      .toBe('<div><ruby>漢<rb>字<rtc>x<rp>(</ruby></div>\n<p>after</p>')
+  })
+
+  it('keeps explicitly closed option, optgroup and ruby elements at their nesting depth', () => {
+    renderTool()
+    const input = screen.getByLabelText('Input HTML:')
+    const output = screen.getByLabelText('Formatted HTML:')
+    const format = html => {
+      fireEvent.change(input, { target: { value: html } })
+      fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+      return output.value
+    }
+
+    expect(format('<div><select><option>1</option><option>2</option></select></div><p>after</p>'))
+      .toBe('<div><select><option>1</option><option>2</option></select></div>\n<p>after</p>')
+    expect(format('<select><optgroup label="A"><option>1</option></optgroup><optgroup label="B"><option>2</option></optgroup></select>'))
+      .toBe('<select><optgroup label="A"><option>1</option></optgroup><optgroup label="B"><option>2</option></optgroup></select>')
+    expect(format('<div><ruby>漢<rb>字</rb><rt>kan</rt></ruby></div><p>after</p>'))
+      .toBe('<div><ruby>漢<rb>字</rb><rt>kan</rt></ruby></div>\n<p>after</p>')
+  })
+
 })
