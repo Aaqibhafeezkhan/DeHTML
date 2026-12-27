@@ -55,12 +55,29 @@ const inlineVoidElements = new Set(['br','embed','img','input','wbr']);
 const preformattedElements = new Set(['pre', 'listing']);
 const getClosingTag = token => token.match(/^<\/([a-zA-Z][\w:-]*)/)?.[1].toLowerCase();
 const getOpeningTag = token => token.match(/^<([a-zA-Z][\w:-]*)\b(?:"[^"]*"|'[^']*'|[^"'<>])*>$/)?.[1].toLowerCase();
-const isVoidTag = (tag, token) => voidElements.has(tag) || /\/\s*>$/.test(token);
 const isInlineElement = tag => !blockElements.has(tag);
+
+// Indexes of start tags without content or an end tag. A trailing slash only counts
+// inside svg and math: HTML ignores it elsewhere, so <div/> is an open div.
+function getVoidTags(tokens) {
+  const voidTags = new Set();
+  const roots = [];
+  tokens.forEach((token, index) => {
+    const closing = getClosingTag(token);
+    const opening = getOpeningTag(token);
+    if (closing && closing === roots.at(-1)) roots.pop();
+    if (!opening) return;
+
+    const isForeign = opening === 'svg' || opening === 'math' || ['svg', 'math'].includes(roots.at(-1));
+    if (isForeign ? /\/>$/.test(token) : voidElements.has(opening)) voidTags.add(index);
+    else if (['svg', 'math', 'foreignobject'].includes(opening)) roots.push(opening);
+  });
+  return voidTags;
+}
 
 // Preserve text-bearing containers as source spans. Unknown/custom elements and
 // inline void elements participate in inline runs instead of forcing a new line.
-function getPreservedSpans(tokens) {
+function getPreservedSpans(tokens, voidTags) {
   const spans = new Map();
   const makeFrame = (tag, start) => ({
     tag, start, runStart: null, hasText: false, inlineCount: 0, hasStructuralChild: false,
@@ -106,7 +123,7 @@ function getPreservedSpans(tokens) {
       if (isInlineElement(closing)) addInlineChild(parent, frame.start, index);
       else addStructuralChild(parent);
     } else if (opening) {
-      if (isVoidTag(opening, token)) {
+      if (voidTags.has(index)) {
         if (inlineVoidElements.has(opening)) addInlineChild(frame, index, index);
         else addStructuralChild(frame);
       } else {
@@ -137,7 +154,8 @@ const FormatterTool = () => {
 
   const formatHtml = html => {
     const tokens = getFormatTokens(html);
-    const preserved = getPreservedSpans(tokens);
+    const voidTags = getVoidTags(tokens);
+    const preserved = getPreservedSpans(tokens, voidTags);
     const lines = [];
     let depth = 0;
     for (let index = 0; index < tokens.length; index += 1) {
@@ -156,7 +174,7 @@ const FormatterTool = () => {
       const opening = getOpeningTag(token);
       if (closing) { depth = Math.max(0, depth - 1); lines.push(indent(depth) + token); continue; }
       if (opening) {
-        const isVoid = isVoidTag(opening, token);
+        const isVoid = voidTags.has(index);
         const nextText = tokens[index + 1];
         const nextClosing = tokens[index + 2];
         const closesInline = !isVoid && nextText && !nextText.trim().startsWith('<') && nextClosing && getClosingTag(nextClosing) === opening;
