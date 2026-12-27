@@ -51,6 +51,18 @@ const blockElements = new Set([
   'hr','html','legend','li','listing','main','menu','nav','ol','p','pre','search','section',
   'summary','table','tbody','td','tfoot','th','thead','tr','ul',
 ]);
+// Start tags that end an open element whose end tag was left out.
+const termEnders = new Set(['dt', 'dd']);
+const optionalEndTags = new Map([
+  ['li', new Set(['li'])],
+  ['dt', termEnders],
+  ['dd', termEnders],
+  ['p', new Set([
+    'address','article','aside','blockquote','center','dd','details','dialog','dir','div','dl','dt',
+    'fieldset','figcaption','figure','footer','form','h1','h2','h3','h4','h5','h6','header','hgroup',
+    'hr','li','listing','main','menu','nav','ol','p','pre','search','section','summary','table','ul',
+  ])],
+]);
 const inlineVoidElements = new Set(['br','embed','img','input','wbr']);
 const preformattedElements = new Set(['pre', 'listing']);
 const getClosingTag = token => token.match(/^<\/([a-zA-Z][\w:-]*)/)?.[1].toLowerCase();
@@ -73,6 +85,62 @@ function getVoidTags(tokens) {
     else if (['svg', 'math', 'foreignobject'].includes(opening)) roots.push(opening);
   });
   return voidTags;
+}
+
+// Adds the end tags that HTML allows to leave out after list items and paragraphs, so
+// that nesting can be read from the tokens. Returns their indexes in implied: they are
+// never printed. End tags of these elements that have no open element are in stray.
+function addOptionalEndTags(source) {
+  const voidTags = getVoidTags(source);
+  const tokens = [];
+  const implied = new Set();
+  const stray = new Set();
+  const stack = [];
+
+  const closeTo = length => {
+    if (stack.length <= length) return;
+    // Whitespace in front of the next tag is not part of the element's text.
+    const last = tokens.at(-1);
+    const text = last.startsWith('<') ? last : last.replace(/[\t\n\f\r ]+$/, '');
+    if (text !== last) tokens.pop();
+    if (text !== last && text) tokens.push(text);
+    while (stack.length > length) {
+      implied.add(tokens.length);
+      tokens.push(`</${stack.pop()}>`);
+    }
+    if (text !== last) tokens.push(last.slice(text.length));
+  };
+  // Only elements with an optional end tag can end here, so the search stops at others.
+  const firstOptional = () => {
+    let first = stack.length;
+    while (first > 0 && optionalEndTags.has(stack[first - 1])) first -= 1;
+    return first;
+  };
+
+  source.forEach((token, index) => {
+    const isContent = getRawTextTag(token) || isCdata(token);
+    const closing = isContent ? undefined : getClosingTag(token);
+    const opening = isContent ? undefined : getOpeningTag(token);
+
+    if (opening) {
+      const first = firstOptional();
+      const ended = stack.slice(first).findIndex(tag => optionalEndTags.get(tag).has(opening));
+      if (ended >= 0) closeTo(first + ended);
+      if (!voidTags.has(index)) stack.push(opening);
+    } else if (closing) {
+      const open = stack.lastIndexOf(closing);
+      if (open < 0) {
+        if (optionalEndTags.has(closing)) stray.add(tokens.length);
+      } else {
+        // The end of an element also ends the list items and paragraphs at its end.
+        closeTo(Math.max(open + 1, firstOptional()));
+        if (open === stack.length - 1) stack.pop();
+      }
+    }
+    tokens.push(token);
+  });
+  closeTo(firstOptional());
+  return { tokens, implied, stray };
 }
 
 // Preserve text-bearing containers as source spans. Unknown/custom elements and
@@ -153,7 +221,8 @@ const FormatterTool = () => {
   const indent = depth => indentWidth === 'tabs' ? '\t'.repeat(depth) : ' '.repeat(depth * indentWidth);
 
   const formatHtml = html => {
-    const tokens = getFormatTokens(html);
+    const { tokens, implied, stray } = addOptionalEndTags(getFormatTokens(html));
+    const source = (start, end) => tokens.slice(start, end).filter((_, offset) => !implied.has(start + offset)).join('');
     const voidTags = getVoidTags(tokens);
     const preserved = getPreservedSpans(tokens, voidTags);
     const lines = [];
@@ -162,7 +231,7 @@ const FormatterTool = () => {
       const token = tokens[index];
       const end = preserved.get(index);
       if (end !== undefined) {
-        lines.push(indent(depth) + tokens.slice(index, end + 1).join(''));
+        lines.push(indent(depth) + source(index, end + 1));
         index = end;
         continue;
       }
@@ -172,13 +241,17 @@ const FormatterTool = () => {
       }
       const closing = getClosingTag(token);
       const opening = getOpeningTag(token);
-      if (closing) { depth = Math.max(0, depth - 1); lines.push(indent(depth) + token); continue; }
+      if (closing) {
+        if (!stray.has(index)) depth = Math.max(0, depth - 1);
+        if (!implied.has(index)) lines.push(indent(depth) + token);
+        continue;
+      }
       if (opening) {
         const isVoid = voidTags.has(index);
         const nextText = tokens[index + 1];
         const nextClosing = tokens[index + 2];
         const closesInline = !isVoid && nextText && !nextText.trim().startsWith('<') && nextClosing && getClosingTag(nextClosing) === opening;
-        if (closesInline) { lines.push(indent(depth) + token + nextText + nextClosing); index += 2; }
+        if (closesInline) { lines.push(indent(depth) + source(index, index + 3)); index += 2; }
         else { lines.push(indent(depth) + token); if (!isVoid) depth += 1; }
         continue;
       }

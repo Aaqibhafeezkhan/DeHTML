@@ -459,6 +459,47 @@ describe('FormatterTool', () => {
   })
 
 
+  it.each([
+    ['list items', '<ul><li>First<li>Second</ul><p>After</p>', ['<ul>', '  <li>First', '  <li>Second', '</ul>', '<p>After</p>']],
+    ['list items on their own lines', '<ul>\n <li>First\n <li><b>Second</b>\n</ul>\n', ['<ul>', '  <li>First', '  <li><b>Second</b>', '</ul>']],
+    ['only some list items', '<ol><li>a</li><li>b<li>c</li></ol>', ['<ol>', '  <li>a</li>', '  <li>b', '  <li>c</li>', '</ol>']],
+    ['nested lists', '<ul><li><p>a</p><ul><li>b<li>c</ul><li>d</ul>', ['<ul>', '  <li>', '    <p>a</p>', '    <ul>', '      <li>b', '      <li>c', '    </ul>', '  <li>d', '</ul>']],
+    ['list items with blocks inside', '<ul><li><div><p>a</p></div><li><div>b</div></ul>', ['<ul>', '  <li>', '    <div>', '      <p>a</p>', '    </div>', '  <li>', '    <div>b</div>', '</ul>']],
+    ['a paragraph before a block', '<section><p>Intro<div>Body</div><p>End</section>', ['<section>', '  <p>Intro', '  <div>Body</div>', '  <p>End', '</section>']],
+    ['paragraphs before a void block and a list', '<div><P>a<HR><p>b<ul><li>c</li></ul></div>', ['<div>', '  <P>a', '  <HR>', '  <p>b', '  <ul>', '    <li>c</li>', '  </ul>', '</div>']],
+    ['paragraphs in list items', '<ul><li><p>a<p>b<li><p>c</li></ul>', ['<ul>', '  <li>', '    <p>a', '    <p>b', '  <li>', '    <p>c', '  </li>', '</ul>']],
+    ['terms and descriptions', '<dl><dt>a<dd>b<dt>c<dd><p>d</dl>', ['<dl>', '  <dt>a', '  <dd>b', '  <dt>c', '  <dd>', '    <p>d', '</dl>']],
+    ['paragraphs at the end of the input', '<p>a<p>b\n', ['<p>a', '<p>b']],
+    ['an end tag after its paragraph has ended', '<main><p>a<div>b</div></p><p>c</p></main>', ['<main>', '  <p>a', '  <div>b</div>', '  </p>', '  <p>c</p>', '</main>']],
+    ['paragraphs next to text', '<div>text <p>a <p>b </div>', ['<div>text <p>a <p>b </div>']],
+    ['a table cell that is also left open', '<table><tr><td><p>a<p>b</table>', ['<table>', '  <tr>', '    <td>', '      <p>a', '      <p>b', '    </table>']],
+    ['parents that stay on one line', '<template><li>a<li>b</template><section><hgroup><h1>c</h1><p>d</hgroup><p>e</section>', ['<template><li>a<li>b</template>', '<section>', '  <hgroup><h1>c</h1><p>d</hgroup>', '  <p>e', '</section>']],
+    ['a script between list items', '<ul><li>a<script>"<li>"</script><li>b</ul>', ['<ul>', '  <li>a<script>"<li>"</script>', '  <li>b', '</ul>']],
+  ])('indents after omitted end tags: %s', (_, input, expected) => {
+    renderTool()
+    const field = screen.getByLabelText('Input HTML:')
+    const format = screen.getByRole('button', { name: 'Format HTML' })
+    fireEvent.change(field, { target: { value: input } })
+    fireEvent.click(format)
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue(expected.join('\n'))
+
+    fireEvent.change(field, { target: { value: expected.join('\n') } })
+    fireEvent.click(format)
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue(expected.join('\n'))
+  })
+
+  it.each([
+    ['a list with all end tags', '<ul><li>a</li><li><p>b</p><ul><li>c</li></ul></li></ul>', ['<ul>', '  <li>a</li>', '  <li>', '    <p>b</p>', '    <ul>', '      <li>c</li>', '    </ul>', '  </li>', '</ul>']],
+    ['paragraphs with all end tags', '<div><p>a</p><div>b</div><p>c</p></div>', ['<div>', '  <p>a</p>', '  <div>b</div>', '  <p>c</p>', '</div>']],
+    ['inline elements in paragraphs', '<div><p>a <a href="/">b</a> <span>c</span><br>d</p></div>', ['<div>', '  <p>a <a href="/">b</a> <span>c</span><br>d</p>', '</div>']],
+    ['an open inline element', '<div><p><span><section>a</section></span></p></div>', ['<div>', '  <p><span><section>a</section></span></p>', '</div>']],
+  ])('keeps elements open that have not ended: %s', (_, input, expected) => {
+    renderTool()
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue(expected.join('\n'))
+  })
+
   it.each([['2 spaces', '  '], ['4 spaces', '    '], ['Tabs', '\t']])(
     'formats and remains stable with %s', (option, indent) => {
       renderTool()
