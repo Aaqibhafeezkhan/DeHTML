@@ -1,6 +1,8 @@
-const REPORTER_HASH = "'sha256-FiaFZiwL0Zp+3xxUAMz0khKhhO1E5B8Joe18LlbI7Z0='";
+const REPORTER_HASH = "'sha256-zhGD47/cl8WFW39HlCa/thx4PDeHnh8OfjLkAZrrtqo='";
 
-const REPORTER_SCRIPT = `(() => { const token = document.querySelector('meta[name="dehtml-preview-id"]')?.content; const send = (type, details) => parent.postMessage({ __dehtmlPreview: true, token, type, ...details }, "*"); addEventListener("securitypolicyviolation", event => send("blocked-resource", { directive: String(event.violatedDirective || "").slice(0, 100), blockedURI: String(event.blockedURI || "").slice(0, 2048) })); addEventListener("error", event => send("runtime-error", { message: String(event.message || "Preview script error").slice(0, 500), line: Number.isFinite(event.lineno) ? event.lineno : null, column: Number.isFinite(event.colno) ? event.colno : null, filename: String(event.filename || "").slice(0, 2048) })); addEventListener("unhandledrejection", event => send("unhandled-rejection", { message: String(event.reason?.message || event.reason || "Unhandled promise rejection").slice(0, 500) })); })();`;
+// The hash above covers this exact text. Console calls still reach the browser's own console first.
+// At most 100 of them per document are reported, with 500 characters each.
+const REPORTER_SCRIPT = `(() => { const token = document.querySelector('meta[name="dehtml-preview-id"]')?.content; const send = (type, details) => parent.postMessage({ __dehtmlPreview: true, token, type, ...details }, "*"); addEventListener("securitypolicyviolation", event => send("blocked-resource", { directive: String(event.violatedDirective || "").slice(0, 100), blockedURI: String(event.blockedURI || "").slice(0, 2048) })); addEventListener("error", event => send("runtime-error", { message: String(event.message || "Preview script error").slice(0, 500), line: Number.isFinite(event.lineno) ? event.lineno : null, column: Number.isFinite(event.colno) ? event.colno : null, filename: String(event.filename || "").slice(0, 2048) })); addEventListener("unhandledrejection", event => send("unhandled-rejection", { message: String(event.reason?.message || event.reason || "Unhandled promise rejection").slice(0, 500) })); let left = 100, busy = false; const format = value => { if (typeof value !== "object" || value === null || value instanceof Error) return String(value); let nodes = 0; try { return JSON.stringify(value, (key, item) => { if (++nodes > 100) throw 0; return typeof item === "string" ? item.slice(0, 500) : item; }) ?? "[object]"; } catch { return Object.prototype.toString.call(value); } }; for (const level of ["error", "warn"]) { const original = console[level]; console[level] = (...args) => { original.apply(console, args); if (busy || left < 1) return; busy = true; left -= 1; let message = "(unreadable message)"; try { message = args.slice(0, 20).map(value => format(value).slice(0, 500)).join(" ").slice(0, 500); } catch {} busy = false; send("console-" + level, { message }); }; } })();`;
 
 function escapeAttribute(value) {
   return String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
@@ -14,9 +16,8 @@ export function createPreviewToken() {
 }
 
 export function buildPreviewDocument(source, scriptsEnabled, token) {
-  const scriptSources = scriptsEnabled
-    ? REPORTER_HASH + " 'unsafe-inline'"
-    : REPORTER_HASH;
+  // Browsers ignore 'unsafe-inline' next to a hash, so the hash is left out once user scripts may run.
+  const scriptSources = scriptsEnabled ? "'unsafe-inline'" : REPORTER_HASH;
   const policy = [
     "default-src 'none'",
     "script-src " + scriptSources,
@@ -79,6 +80,14 @@ export function normalizePreviewMessage(data, expectedToken) {
       title: data.type === "runtime-error" ? "Runtime error" : "Unhandled promise rejection",
       detail: message,
       location: line ? "Line " + line + (column ? ", column " + column : "") : "",
+    };
+  }
+  if (data.type === "console-error" || data.type === "console-warn") {
+    const message = typeof data.message === "string" ? data.message.slice(0, 500).replace(/\s+/g, " ").trim() : "";
+    return {
+      type: data.type,
+      title: data.type === "console-error" ? "Console error" : "Console warning",
+      detail: message || "(empty message)",
     };
   }
   return null;
