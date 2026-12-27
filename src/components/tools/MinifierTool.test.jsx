@@ -419,4 +419,11 @@ describe('MinifierTool', () => {
     expect(minifyHtmlSafely(input)).toBe('<script>const city = "İstanbul";</script><p>after</p>')
   })
 
+  it('preserves literal tags, comments, and whitespace inside title and textarea', () => {
+    const title = '<title>  <b>Hi</b> <!-- kept --> </title>'
+    expect(minifyHtmlSafely(`<head>${title}<!-- drop --></head>`)).toBe(`<head>${title}</head>`)
+    const textarea = '<textarea>\n  <!-- not a comment -->\n  </textareax>\n  <span>lit</span>\n</textarea>'
+    expect(minifyHtmlSafely(`<div>  ${textarea}  <p>after</p>  </div>`)).toBe(`<div>${textarea}<p>after</p></div>`)
+  })
+
 })

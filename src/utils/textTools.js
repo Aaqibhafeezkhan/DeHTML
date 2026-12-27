@@ -225,9 +225,10 @@ function startsWithTagSequence(input, index, sequence) {
 }
 
 function findRawTextEnd(input, start, tag) {
-  if (tag === 'style') {
+  if (tag !== 'script') {
+    const closeToken = `</${tag}`;
     for (let index = start; index < input.length; index += 1) {
-      if (startsWithTagSequence(input, index, '</style') && hasHtmlTagNameDelimiter(input[index + 7])) {
+      if (startsWithTagSequence(input, index, closeToken) && hasHtmlTagNameDelimiter(input[index + closeToken.length])) {
         return findTagEnd(input, index);
       }
     }
@@ -300,7 +301,7 @@ function tokenizeHtmlForMinification(input) {
       continue;
     }
 
-    const rawTag = token.match(/^<(script|style)(?=[\t\n\f\r />])/i)?.[1].toLowerCase();
+    const rawTag = token.match(/^<(script|style|title|textarea)(?=[\t\n\f\r />])/i)?.[1].toLowerCase();
     if (!rawTag) {
       tokens.push(token);
       continue;
@@ -332,8 +333,10 @@ export function minifyHtmlSafely(input) {
     const insideSensitive = preserveStack.length > 0;
 
     if (isOpeningTag && WHITESPACE_SENSITIVE_ELEMENTS.has(name)) {
-      // These HTML elements stay open even if the start tag ends with a slash.
-      preserveStack.push(name);
+      // RCDATA textarea tokens already span to their closing tag (or EOF), so do not leave the stack open.
+      if (name !== 'textarea') {
+        preserveStack.push(name);
+      }
       return true;
     }
 
