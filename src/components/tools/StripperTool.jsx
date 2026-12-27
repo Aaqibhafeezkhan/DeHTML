@@ -65,7 +65,8 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
       const start = runs.length;
       const offset = runs.at(-1)?.text.length ?? 0;
       const extractedText = () => runs.slice(Math.max(0, start - 1)).map(run => run.text).join('').slice(offset).trim();
-      node.childNodes.forEach(child => extract(child, preserve));
+      const childDepth = isList ? listDepth + 1 : listDepth;
+      node.childNodes.forEach(child => extract(child, preserve, childDepth, childMarker));
       const accessibleName = node.getAttribute?.('aria-label')?.trim();
       if (accessibleName && !extractedText()) append(accessibleName.replace(/\s+/g, ' '), inWhitespaceSensitive);
       if (href) {
