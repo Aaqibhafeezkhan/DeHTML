@@ -303,6 +303,39 @@ describe('FormatterTool', () => {
   })
 
   it.each([
+    [
+      'a div',
+      '<div/><section><p>a</p></section></div><p>b</p>',
+      ['<div/>', '  <section>', '    <p>a</p>', '  </section>', '</div>', '<p>b</p>'],
+    ],
+    [
+      'a custom element',
+      '<my-card /><ul><li>a</li></ul></my-card><p>b</p>',
+      ['<my-card /><ul><li>a</li></ul></my-card>', '<p>b</p>'],
+    ],
+    [
+      'void elements',
+      '<div><hr><hr/><img src="a.png"><img src="b.png"/><ul><li>a</li></ul></div>',
+      ['<div>', '  <hr>', '  <hr/>', '  <img src="a.png"><img src="b.png"/>', '  <ul>', '    <li>a</li>', '  </ul>', '</div>'],
+    ],
+    [
+      'svg content',
+      '<section><svg><g/><path d="M0 0"/></svg><svg/><p>a</p></section>',
+      ['<section>', '  <svg><g/><path d="M0 0"/></svg>', '  <svg/>', '  <p>a</p>', '</section>'],
+    ],
+    [
+      'HTML inside foreignObject',
+      '<svg><foreignObject><div/><p>a</p></div></foreignObject><path/></svg><p>b</p>',
+      ['<svg><foreignObject><div/><p>a</p></div></foreignObject><path/></svg>', '<p>b</p>'],
+    ],
+  ])('follows HTML parsing for a trailing slash: %s', (_, input, expected) => {
+    renderTool()
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue(expected.join('\n'))
+  })
+
+  it.each([
     [2, '  '],
     [4, '    '],
   ])('preserves greater-than characters in quoted attributes with %i-space indentation', (width, indent) => {
