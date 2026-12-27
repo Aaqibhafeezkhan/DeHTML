@@ -426,4 +426,23 @@ describe('MinifierTool', () => {
     expect(minifyHtmlSafely(`<div>  ${textarea}  <p>after</p>  </div>`)).toBe(`<div>${textarea}<p>after</p></div>`)
   })
 
+  it.each(['xmp', 'iframe', 'noembed', 'noframes'])('keeps %s bodies opaque with surrounding minified markup and lookalike end tags', (tag) => {
+    const input = `<div>  <!-- remove -->  <${tag} data-x="1"><b>keep</b> <!-- keep --> </${tag}-fake>  </${tag.toUpperCase()}>  <p>after</p>  </div>`
+    expect(minifyHtmlSafely(input)).toBe(
+      `<div><${tag} data-x="1"><b>keep</b> <!-- keep --> </${tag}-fake>  </${tag.toUpperCase()}><p>after</p></div>`,
+    )
+  })
+
+  it('keeps plaintext contents opaque through the end of the input', () => {
+    const input = '<div>  <!-- remove -->  <span>before</span>  </div>  <plaintext><b>keep</b> <!-- keep --> </plaintext>  <p>still raw</p>'
+    expect(minifyHtmlSafely(input)).toBe(
+      '<div><span>before</span></div><plaintext><b>keep</b> <!-- keep --> </plaintext>  <p>still raw</p>',
+    )
+  })
+
+  it('keeps an unclosed legacy raw-text element opaque through the end of the input', () => {
+    const input = '<div>  <!-- remove -->  <xmp><span>keep</span> <!-- also keep -->'
+    expect(minifyHtmlSafely(input)).toBe('<div><xmp><span>keep</span> <!-- also keep -->')
+  })
+
 })

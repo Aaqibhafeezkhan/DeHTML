@@ -225,6 +225,8 @@ function startsWithTagSequence(input, index, sequence) {
 }
 
 function findRawTextEnd(input, start, tag) {
+  if (tag === 'plaintext') return input.length;
+
   if (tag !== 'script') {
     const closeToken = `</${tag}`;
     for (let index = start; index < input.length; index += 1) {
@@ -301,7 +303,7 @@ function tokenizeHtmlForMinification(input) {
       continue;
     }
 
-    const rawTag = token.match(/^<(script|style|title|textarea)(?=[\t\n\f\r />])/i)?.[1].toLowerCase();
+    const rawTag = token.match(/^<(script|style|title|textarea|xmp|iframe|noembed|noframes|plaintext)(?=[\t\n\f\r />])/i)?.[1].toLowerCase();
     if (!rawTag) {
       tokens.push(token);
       continue;
