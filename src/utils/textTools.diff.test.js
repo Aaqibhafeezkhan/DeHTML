@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeTextDiff as computeNumberedDiff } from './textTools';
+import { computeTextDiff as computeNumberedDiff, highlightDiffWords } from './textTools';
 
 // Alignment tests compare row types and text; line numbers have their own suite below.
 const computeTextDiff = (...args) => computeNumberedDiff(...args).map(({ type, text }) => ({ type, text }));
@@ -177,5 +177,33 @@ describe('source line numbers', () => {
     const numbers = side => result.map(line => line[side]).filter(number => number !== null);
     expect(numbers('originalLine')).toEqual(Array.from({ length: 1202 }, (_, i) => i + 1));
     expect(numbers('modifiedLine')).toEqual(Array.from({ length: 1203 }, (_, i) => i + 1));
+  });
+});
+
+describe('optional word highlights', () => {
+  const changes = (a, b) => highlightDiffWords(computeNumberedDiff(a, b))
+    .map(line => line.parts?.filter(part => part.type !== 'equal').map(part => part.text).join(''));
+
+  it('keeps repeated words aligned and marks punctuation, whitespace and Unicode', () => {
+    expect(changes('go go café!', 'go go thé?')).toEqual(['café!', 'thé?']);
+    expect(changes('a b', 'a  b')).toEqual([' ', '  ']);
+    expect(changes('test 👨‍👩‍👧', 'test 🦊')).toEqual(['👨‍👩‍👧', '🦊']);
+  });
+
+  it('only marks the inserted or removed word on the affected side', () => {
+    expect(changes('a b', 'a new b')).toEqual(['', 'new ']);
+    expect(changes('a new b', 'a b')).toEqual(['new ', '']);
+  });
+
+  it('pairs lines by position without crossing context or touching unmatched lines', () => {
+    const rows = computeNumberedDiff('red fox\nold\nsame\na', 'blue fox\nsame\nb');
+    const display = highlightDiffWords(rows);
+    expect(display.map(line => line.parts?.map(part => part.text).join('')))
+      .toEqual(['red fox', undefined, 'blue fox', undefined, 'a', 'b']);
+    expect(rows.every(line => !line.parts)).toBe(true);
+  });
+
+  it('falls back to plain lines for oversized pairs', () => {
+    expect(changes('a '.repeat(2000), 'b '.repeat(2000))).toEqual([undefined, undefined]);
   });
 });

@@ -67,9 +67,7 @@ export function groupDiffLines(lines) {
 
 const MAX_DIFF_CELLS = 1_000_000;
 
-export function computeTextDiff(original, modified, ignoreWhitespace = false, ignoreBlankLines = false) {
-  const before = getLines(original, ignoreBlankLines);
-  const after = getLines(modified, ignoreBlankLines);
+function alignRows(before, after, ignoreWhitespace) {
   const beforeKeys = before.map(line => normalizeLine(line.text, ignoreWhitespace));
   const afterKeys = after.map(line => normalizeLine(line.text, ignoreWhitespace));
   const result = [];
@@ -136,6 +134,51 @@ export function computeTextDiff(original, modified, ignoreWhitespace = false, ig
   for (let suffix = 0; beforeEnd + suffix < before.length; suffix += 1) {
     pushEqual(before[beforeEnd + suffix], after[afterEnd + suffix]);
   }
+  return result;
+}
+
+// Pair rows only inside a single replacement block. Keep the original rows
+// untouched so counts, copy and download always use the plain line diff.
+export function highlightDiffWords(lines) {
+  if (typeof Intl.Segmenter !== 'function') return lines;
+  const words = new Intl.Segmenter(undefined, { granularity: 'word' });
+  const tokenize = text => Array.from(words.segment(text), ({ segment }) => ({ text: segment }));
+  const result = lines.slice();
+  let budget = MAX_DIFF_CELLS;
+  let index = 0;
+  while (index < lines.length && budget > 0) {
+    const removed = [];
+    const added = [];
+    while (index < lines.length && ['removed', 'added'].includes(lines[index].type)) {
+      if (lines[index].type === 'removed') removed.push(index);
+      else added.push(index);
+      index += 1;
+    }
+    index += 1; // Skip the unchanged line or final-newline marker.
+    for (let i = 0; i < Math.min(removed.length, added.length); i += 1) {
+      const left = lines[removed[i]];
+      const right = lines[added[i]];
+      // Bound both segmentation and alignment across the whole comparison.
+      const size = left.text.length + right.text.length;
+      if (size > 16384 || size > budget) continue;
+      budget -= size;
+      const before = tokenize(left.text);
+      const after = tokenize(right.text);
+      const cells = (before.length + 1) * (after.length + 1);
+      if (cells > budget) continue;
+      budget -= cells;
+      const parts = alignRows(before, after, false);
+      result[removed[i]] = { ...left, parts: parts.filter(part => part.type !== 'added') };
+      result[added[i]] = { ...right, parts: parts.filter(part => part.type !== 'removed') };
+    }
+  }
+  return result;
+}
+
+export function computeTextDiff(original, modified, ignoreWhitespace = false, ignoreBlankLines = false) {
+  const before = getLines(original, ignoreBlankLines);
+  const after = getLines(modified, ignoreBlankLines);
+  const result = alignRows(before, after, ignoreWhitespace);
   const beforeEndsWithNewline = hasFinalNewline(original);
   const afterEndsWithNewline = hasFinalNewline(modified);
   if (beforeEndsWithNewline !== afterEndsWithNewline) {
