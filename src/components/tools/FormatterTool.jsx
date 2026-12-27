@@ -5,14 +5,17 @@ import { formatCss } from '../../utils/formatCss';
 import { formatJson } from '../../utils/formatJson';
 import styles from './ToolLayout.module.css';
 
-function getRawTextTag(token) {
-  return token.match(/^<(script|style|title|textarea)(?=[\t\n\f\r />])/i)?.[1].toLowerCase();
-}
+// Elements that hold text only: tag-looking sequences inside them are content, not
+// markup. noscript is missing because it holds markup when scripts are off.
+const rawTextTag = /^<(script|style|title|textarea|xmp|iframe|noembed|noframes|plaintext)(?=[\t\n\f\r />])/i;
+// A new line next to these would add a space to the page.
+const inlineRawTextElements = new Set(['iframe', 'noembed', 'noframes']);
+const getRawTextTag = token => token.match(rawTextTag)?.[1].toLowerCase();
 
 const isCdata = token => token.startsWith('<![CDATA[');
 
 function getFormatTokens(html) {
-  const pattern = /<!--[\s\S]*?-->|<![^>]*>|<(?:script|style|title|textarea)(?=[\t\n\f\r />])(?:"[^"]*"|'[^']*'|[^"'<>])*>|<\/?[a-z](?:"[^"]*"|'[^']*'|[^"'<>])*>|[^<]+|</gi;
+  const pattern = /<!--[\s\S]*?-->|<![^>]*>|<\/?[a-z](?:"[^"]*"|'[^']*'|[^"'<>])*>|[^<]+|</gi;
   const tokens = [];
   let match;
   while ((match = pattern.exec(html))) {
@@ -32,12 +35,12 @@ function getFormatTokens(html) {
       continue;
     }
 
-    // In HTML, a trailing slash does not close script, style, title or textarea.
-    // script and style hold raw text, and title and textarea hold RCDATA text, so
-    // tag-looking sequences inside them are content, not markup.
-    const closing = new RegExp(`</${tag}[\\t\\n\\f\\r /]*>`, 'gi');
+    // A trailing slash does not close these elements, only their own end tag does.
+    // Nothing ends plaintext.
+    const closing = new RegExp(`</${tag}(?=[\\t\\n\\f\\r />])`, 'gi');
     closing.lastIndex = pattern.lastIndex;
-    const end = closing.exec(html) ? closing.lastIndex : html.length;
+    const close = tag !== 'plaintext' && closing.exec(html) ? html.indexOf('>', closing.lastIndex) : -1;
+    const end = close < 0 ? html.length : close + 1;
     tokens.push(html.slice(match.index, end));
     pattern.lastIndex = end;
   }
@@ -99,8 +102,10 @@ function getPreservedSpans(tokens, voidTags) {
     const token = tokens[index];
     const frame = stack.at(-1);
 
-    if (getRawTextTag(token)) {
-      addStructuralChild(frame);
+    const rawTag = getRawTextTag(token);
+    if (rawTag) {
+      if (inlineRawTextElements.has(rawTag)) addInlineChild(frame, index, index);
+      else addStructuralChild(frame);
       continue;
     }
 

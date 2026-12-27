@@ -432,6 +432,33 @@ describe('FormatterTool', () => {
   })
 
   it.each([
+    ['xmp', '<div><xmp>  <b>1 < 2</b> && 3 > 2\n<p></xmp><p>After</p></div>', ['<div>', '  <xmp>  <b>1 < 2</b> && 3 > 2\n<p></xmp>', '  <p>After</p>', '</div>']],
+    ['noembed', '<div><noembed><div>a</div></noembed><p>After</p></div>', ['<div>', '  <noembed><div>a</div></noembed>', '  <p>After</p>', '</div>']],
+    ['noframes', '<div><noframes><p>a\n</p></noframes><p>After</p></div>', ['<div>', '  <noframes><p>a\n</p></noframes>', '  <p>After</p>', '</div>']],
+    ['an iframe between inline elements', '<section><div><b>a</b><iframe src="x"><p>no <frames</p></iframe> <i>b</i></div><p>After</p></section>', ['<section>', '  <div><b>a</b><iframe src="x"><p>no <frames</p></iframe> <i>b</i></div>', '  <p>After</p>', '</section>']],
+    ['hidden elements between inline elements', '<div><p><b>a</b><noembed><p>x</p></noembed><b>b</b><noframes><i></noframes><b>c</b></p></div>', ['<div>', '  <p><b>a</b><noembed><p>x</p></noembed><b>b</b><noframes><i></noframes><b>c</b></p>', '</div>']],
+    ['uppercase tags with attributes', '<DIV><XMP class="a > b"><I>x</I></xmp ><P>After</P></DIV>', ['<DIV>', '  <XMP class="a > b"><I>x</I></xmp >', '  <P>After</P>', '</DIV>']],
+    ['an element with end tags of other elements in it', '<div><xmp></div></script></xmpa></xmp-a></ xmp></xmp><p>After</p></div>', ['<div>', '  <xmp></div></script></xmpa></xmp-a></ xmp></xmp>', '  <p>After</p>', '</div>']],
+    ['an end tag with attributes', '<div><script>a</script x="1"><p>After</p></div>', ['<div>', '  <script>a</script x="1">', '  <p>After</p>', '</div>']],
+    ['an element without an end tag', '<div><xmp><p>a</p></div>', ['<div>', '  <xmp><p>a</p></div>']],
+    ['an end tag that is cut off', '<div><script>a</script <p', ['<div>', '  <script>a</script <p']],
+    ['everything behind plaintext', '<div><p>a</p><plaintext><p>b</p></plaintext>\n</div>', ['<div>', '  <p>a</p>', '  <plaintext><p>b</p></plaintext>\n</div>']],
+    ['elements whose names only begin the same', '<div><xmp-box><p>a</p></div><p>b</p>', ['<div>', '  <xmp-box>', '    <p>a</p>', '  </div>', '  <p>b</p>']],
+    ['noscript as markup', '<noscript><div><p>a</p></div>', ['<noscript>', '  <div>', '    <p>a</p>', '  </div>']],
+  ])('preserves raw text: %s', (_, input, expected) => {
+    renderTool()
+    const field = screen.getByLabelText('Input HTML:')
+    const format = screen.getByRole('button', { name: 'Format HTML' })
+    fireEvent.change(field, { target: { value: input } })
+    fireEvent.click(format)
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue(expected.join('\n'))
+
+    fireEvent.change(field, { target: { value: expected.join('\n') } })
+    fireEvent.click(format)
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue(expected.join('\n'))
+  })
+
+  it.each([
     ['a single inline child inside a block', '<p><span>Hello</span></p>'],
     ['custom and inline control elements', '<p><x-chip>one</x-chip><button>two</button></p>'],
     ['inline void elements between text', '<p><span>left</span> <img alt="marker"> <x-chip>right</x-chip></p>'],
