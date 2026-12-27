@@ -133,7 +133,10 @@ function addOptionalEndTags(source) {
         if (optionalEndTags.has(closing)) stray.add(tokens.length);
       } else {
         // The end of an element also ends the list items and paragraphs at its end.
-        closeTo(Math.max(open + 1, firstOptional()));
+        // An explicit ancestor also ends any trailing optional descendants.
+        while (stack.length > open + 1 && optionalEndTags.has(stack.at(-1))) {
+          closeTo(stack.length - 1);
+        }
         if (open === stack.length - 1) stack.pop();
       }
     }

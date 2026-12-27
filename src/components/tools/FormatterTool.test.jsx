@@ -582,4 +582,20 @@ describe('FormatterTool', () => {
     expect(screen.getByLabelText('Input CSS:')).toHaveValue('<p>Text</p>')
     expect(screen.getByLabelText('Formatted CSS:')).toHaveValue('')
   })
+
+  it.each([
+    ['a list item before its explicit parent closes', '<ul><li>First</ul><p>After</p>', ['<ul>', '  <li>First', '</ul>', '<p>After</p>']],
+    ['nested lists closed by their parent end tags', '<ul><li>Outer<ul><li>Inner</ul><li>Sibling</ul>', ['<ul>', '  <li>Outer', '    <ul>', '      <li>Inner', '    </ul>', '  <li>Sibling', '</ul>']],
+    ['a paragraph before its explicit parent closes', '<div><p>Intro</div><p>Next</p>', ['<div>', '  <p>Intro', '</div>', '<p>Next</p>']],
+  ])('closes optional descendants before an explicit parent: %s', (_, input, expected) => {
+    renderTool()
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue(expected.join('\n'))
+
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: expected.join('\n') } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:')).toHaveValue(expected.join('\n'))
+  })
+
 })
