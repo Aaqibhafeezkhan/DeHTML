@@ -222,3 +222,10 @@
 .diffEqual {
   color: var(--text-secondary);
 }
+
+.diffWord {
+  color: inherit;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}

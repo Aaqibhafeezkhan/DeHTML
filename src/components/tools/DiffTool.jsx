@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useToast } from '../../context/ToastContext';
-import { computeTextDiff, countDiffLines, groupDiffLines } from '../../utils/textTools';
+import { computeTextDiff, countDiffLines, groupDiffLines, highlightDiffWords } from '../../utils/textTools';
 import { downloadTextFile } from '../../utils/downloadText';
 import styles from './ToolLayout.module.css';
 
@@ -25,7 +25,14 @@ function DiffRow({ line }) {
     <div className={`${styles.diffLine} ${line.type === 'added' ? styles.diffAdded : line.type === 'removed' ? styles.diffRemoved : styles.diffEqual}`}>
       <span className={styles.diffGutter} aria-hidden="true">{line.originalLine}</span>
       <span className={styles.diffGutter} aria-hidden="true">{line.modifiedLine}</span>
-      <span className={styles.diffText}>{formatDiffLine(line)}</span>
+      <span className={styles.diffText}>
+        {line.parts ? <>
+          {line.type === 'added' ? '+ ' : '- '}
+          {line.parts.map((part, index) => part.type === 'equal'
+            ? part.text
+            : <mark className={styles.diffWord} key={index}>{part.text}</mark>)}
+        </> : formatDiffLine(line)}
+      </span>
     </div>
   );
 }
@@ -48,6 +55,7 @@ const DiffTool = () => {
   const [text2, setText2] = useState('');
   const [ignoreWhitespace, setIgnoreWhitespace] = useState(false);
   const [ignoreBlankLines, setIgnoreBlankLines] = useState(false);
+  const [highlightWords, setHighlightWords] = useState(false);
   const [diffResult, setDiffResult] = useState(null);
 
   const computeDiff = () => {
@@ -95,6 +103,10 @@ const DiffTool = () => {
         <input type="checkbox" checked={ignoreBlankLines} onChange={e => { setIgnoreBlankLines(e.target.checked); setDiffResult(null); }} />
         Ignore blank lines
       </label>
+      <label className={styles.label}>
+        <input type="checkbox" checked={highlightWords} onChange={e => setHighlightWords(e.target.checked)} />
+        Highlight word changes
+      </label>
       <div className={styles.actions}>
         <button onClick={computeDiff} className={styles.btnPrimary}>Compare Texts</button>
         <button onClick={() => { setText1(text2); setText2(text1); setDiffResult(null); }} className={styles.btnSecondary}>Swap Texts</button>
@@ -112,7 +124,7 @@ const DiffTool = () => {
                 <span className={styles.diffGutter} title="Original line number">Orig</span>
                 <span className={styles.diffGutter} title="Modified line number">Mod</span>
               </div>
-              {groupDiffLines(diffResult).map(({ start, lines, collapsed }) => collapsed
+              {groupDiffLines(highlightWords ? highlightDiffWords(diffResult) : diffResult).map(({ start, lines, collapsed }) => collapsed
                 ? <CollapsedLines key={start} lines={lines} />
                 : lines.map((line, idx) => <DiffRow key={start + idx} line={line} />))}
             </div>

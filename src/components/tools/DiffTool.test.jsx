@@ -10,6 +10,27 @@ vi.mock('../../utils/downloadText', () => ({ downloadTextFile: vi.fn(() => true)
 
 describe('DiffTool', () => {
   const renderTool = () => render(<ToastProvider><DiffTool /><ToastContainer /></ToastProvider>)
+  it('toggles word marks on the existing result without changing either export', () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    renderTool()
+    fireEvent.change(screen.getByLabelText('Original Text:'), { target: { value: '<b>old</b>' } })
+    fireEvent.change(screen.getByLabelText('Modified Text:'), { target: { value: '<b>new</b>' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
+    const toggle = screen.getByLabelText('Highlight word changes')
+    expect(toggle).not.toBeChecked()
+    fireEvent.click(toggle)
+    expect(screen.getByText('old').tagName).toBe('MARK')
+    expect(screen.getByText('new').tagName).toBe('MARK')
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Diff' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Download Diff' }))
+    const plain = '- <b>old</b>\n+ <b>new</b>'
+    expect(writeText).toHaveBeenCalledWith(plain)
+    expect(downloadTextFile.mock.lastCall).toContain(plain)
+    fireEvent.click(toggle)
+    expect(screen.getByText('- <b>old</b>')).toBeInTheDocument()
+  })
+
 
   it('clears the diff on toggling blank lines and preserves non-blank text on export', () => {
     renderTool()
