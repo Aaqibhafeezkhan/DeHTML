@@ -278,6 +278,58 @@ describe('FormatterTool', () => {
     expect(screen.getByLabelText('Formatted HTML:').value).toBe(`<div>\n  <p>Start</p>\n  ${raw}`)
   })
 
+  it('keeps CDATA sections in SVG as they are and formats around them', () => {
+    renderTool()
+    const cdata = '<![CDATA[ if (a < b && b > c) {\n\n   "</text><g>" } ]]>'
+    const input = screen.getByLabelText('Input HTML:')
+    const output = screen.getByLabelText('Formatted HTML:')
+    const format = html => {
+      fireEvent.change(input, { target: { value: html } })
+      fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+      return output.value
+    }
+
+    // An SVG is kept on one line, with or without CDATA.
+    const svg = `<svg><text>${cdata}</text><rect width="1"/></svg>`
+    expect(format(`<div><hr>${svg}<section><p>After</p></section></div>`)).toBe([
+      '<div>',
+      '  <hr>',
+      `  ${svg}`,
+      '  <section>',
+      '    <p>After</p>',
+      '  </section>',
+      '</div>',
+    ].join('\n'))
+    // Text next to a section stays next to it, and a second section is its own.
+    expect(format('<div><p>a <![CDATA[<b>]]> c <![CDATA[>]]></p><hr></div>')).toBe([
+      '<div>',
+      '  <p>a <![CDATA[<b>]]> c <![CDATA[>]]></p>',
+      '  <hr>',
+      '</div>',
+    ].join('\n'))
+    // A section between blocks does not stop the blocks from being formatted.
+    expect(format('<![CDATA[<b>]]>\n<div><![CDATA[x]]><section><p>a</p></section></div>')).toBe([
+      '<![CDATA[<b>]]>',
+      '<div>',
+      '  <![CDATA[x]]>',
+      '  <section>',
+      '    <p>a</p>',
+      '  </section>',
+      '</div>',
+    ].join('\n'))
+  })
+
+  it.each([
+    ['with tags after it', '<![CDATA[ a > b </text></svg></div>\n<p>After</p>  \n'],
+    ['without any closing bracket', '<![CDATA[ a < b  '],
+    ['that ends in the middle of its end', '<![CDATA[ <b>]]'],
+  ])('keeps an unterminated CDATA section %s to the end of the input', (_name, rest) => {
+    renderTool()
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: `<div><hr><svg><text>${rest}` } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    expect(screen.getByLabelText('Formatted HTML:').value).toBe(`<div>\n  <hr>\n  <svg>\n    <text>\n      ${rest}`)
+  })
+
   it('formats void, self-closing, and mixed-case tags without closing tags or extra indentation', () => {
     renderTool()
     const input = '<HEAD><META charset="utf-8"><LINK rel="stylesheet" href="a.css"></HEAD><BODY><DIV><IMG src="a.png" alt="a"><BR><hr /><INPUT type="text" /><svg><path d="M0 0" /></svg><P>End</P></DIV></BODY>'

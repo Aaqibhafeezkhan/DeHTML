@@ -9,11 +9,22 @@ function getRawTextTag(token) {
   return token.match(/^<(script|style|title|textarea)(?=[\t\n\f\r />])/i)?.[1].toLowerCase();
 }
 
+const isCdata = token => token.startsWith('<![CDATA[');
+
 function getFormatTokens(html) {
   const pattern = /<!--[\s\S]*?-->|<![^>]*>|<(?:script|style|title|textarea)(?=[\t\n\f\r />])(?:"[^"]*"|'[^']*'|[^"'<>])*>|<\/?[a-z](?:"[^"]*"|'[^']*'|[^"'<>])*>|[^<]+|</gi;
   const tokens = [];
   let match;
   while ((match = pattern.exec(html))) {
+    if (html.startsWith('<![CDATA[', match.index)) {
+      // Only ]]> ends a CDATA section. An unterminated one goes on to the end.
+      const close = html.indexOf(']]>', match.index);
+      const end = close < 0 ? html.length : close + 3;
+      tokens.push(html.slice(match.index, end));
+      pattern.lastIndex = end;
+      continue;
+    }
+
     const token = match[0];
     const tag = getRawTextTag(token);
     if (!tag) {
@@ -137,7 +148,7 @@ const FormatterTool = () => {
         index = end;
         continue;
       }
-      if (getRawTextTag(token)) {
+      if (getRawTextTag(token) || isCdata(token)) {
         lines.push(indent(depth) + token);
         continue;
       }
