@@ -459,6 +459,31 @@ describe('FormatterTool', () => {
   })
 
   it.each([
+    ['SVG', '<svg><iframe/><p>inside</p></svg>'],
+    ['MathML', '<math><xmp/><mi>inside</mi></math>'],
+  ])('formats markup after self-closing raw-text names in %s foreign content', (_, foreignContent) => {
+    renderTool()
+    const input = `<div>${foreignContent}<p>After</p></div>`
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    const output = screen.getByLabelText('Formatted HTML:').value
+    expect(output).toContain(foreignContent)
+    expect(output).toContain('<p>After</p>')
+    expect(output).toContain('\n  <p>After</p>')
+  })
+
+  it('switches back to HTML raw-text handling inside SVG foreignObject', () => {
+    renderTool()
+    const foreignContent = '<svg><foreignObject><iframe><p>raw iframe text</p></iframe></foreignObject><text>SVG</text></svg>'
+    const input = `<div>${foreignContent}<p>After</p></div>`
+    fireEvent.change(screen.getByLabelText('Input HTML:'), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+    const output = screen.getByLabelText('Formatted HTML:').value
+    expect(output).toContain(foreignContent)
+    expect(output).toContain('<p>After</p>')
+  })
+
+  it.each([
     ['a single inline child inside a block', '<p><span>Hello</span></p>'],
     ['custom and inline control elements', '<p><x-chip>one</x-chip><button>two</button></p>'],
     ['inline void elements between text', '<p><span>left</span> <img alt="marker"> <x-chip>right</x-chip></p>'],

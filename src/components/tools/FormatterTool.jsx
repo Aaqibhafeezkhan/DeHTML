@@ -17,6 +17,33 @@ const isCdata = token => token.startsWith('<![CDATA[');
 function getFormatTokens(html) {
   const pattern = /<!--[\s\S]*?-->|<![^>]*>|<\/?[a-z](?:"[^"]*"|'[^']*'|[^"'<>])*>|[^<]+|</gi;
   const tokens = [];
+  const namespaceStack = [{ tag: null, namespace: 'html' }];
+  const namespace = () => namespaceStack.at(-1).namespace;
+  const updateNamespace = token => {
+    if (token.startsWith('</')) {
+      const closing = token.match(/^<\/\s*([a-z][\w:-]*)/i);
+      if (!closing) return;
+      const name = closing[1].toLowerCase();
+      for (let index = namespaceStack.length - 1; index > 0; index -= 1) {
+        if (namespaceStack[index].tag === name) {
+          namespaceStack.length = index;
+          break;
+        }
+      }
+      return;
+    }
+    if (!token.startsWith('<') || token.startsWith('<!') || token.startsWith('<?')) return;
+    const opening = token.match(/^<([a-z][\w:-]*)/i);
+    if (!opening || /\/\s*>$/.test(token)) return;
+    const name = opening[1].toLowerCase();
+    if (namespace() === 'html' && voidElements.has(name)) return;
+    let childNamespace = namespace();
+    if (childNamespace === 'html' && name === 'svg') childNamespace = 'svg';
+    else if (childNamespace === 'html' && name === 'math') childNamespace = 'math';
+    else if (childNamespace === 'svg' && name === 'foreignobject') childNamespace = 'html';
+    namespaceStack.push({ tag: name, namespace: childNamespace });
+  };
+
   let match;
   while ((match = pattern.exec(html))) {
     if (html.startsWith('<![CDATA[', match.index)) {
@@ -29,20 +56,21 @@ function getFormatTokens(html) {
     }
 
     const token = match[0];
-    const tag = getRawTextTag(token);
-    if (!tag) {
-      tokens.push(token);
+    const tag = namespace() === 'html' ? getRawTextTag(token) : null;
+    if (tag) {
+      // A trailing slash does not close HTML raw-text elements; only their own
+      // end tag does. Nothing ends plaintext.
+      const closing = new RegExp('</' + tag + '(?=[\\t\\n\\f\\r />])', 'gi');
+      closing.lastIndex = pattern.lastIndex;
+      const close = tag !== 'plaintext' && closing.exec(html) ? html.indexOf('>', closing.lastIndex) : -1;
+      const end = close < 0 ? html.length : close + 1;
+      tokens.push(html.slice(match.index, end));
+      pattern.lastIndex = end;
       continue;
     }
 
-    // A trailing slash does not close these elements, only their own end tag does.
-    // Nothing ends plaintext.
-    const closing = new RegExp(`</${tag}(?=[\\t\\n\\f\\r />])`, 'gi');
-    closing.lastIndex = pattern.lastIndex;
-    const close = tag !== 'plaintext' && closing.exec(html) ? html.indexOf('>', closing.lastIndex) : -1;
-    const end = close < 0 ? html.length : close + 1;
-    tokens.push(html.slice(match.index, end));
-    pattern.lastIndex = end;
+    tokens.push(token);
+    updateNamespace(token);
   }
   return tokens;
 }
