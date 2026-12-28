@@ -3,6 +3,7 @@ import { useToast } from '../../context/ToastContext';
 import { downloadTextFile } from '../../utils/downloadText';
 import { formatCss } from '../../utils/formatCss';
 import { formatJson } from '../../utils/formatJson';
+import { wrapStartTag } from '../../utils/wrapStartTag';
 import styles from './ToolLayout.module.css';
 
 // Elements that hold text only: tag-looking sequences inside them are content, not
@@ -260,13 +261,29 @@ const FormatterTool = () => {
   const [input, setInput] = useState('');
   const [output, setOutput] = useState('');
   const [indentWidth, setIndentWidth] = useState(2);
+  const [maxLineWidth, setMaxLineWidth] = useState(null);
 
   const indent = depth => indentWidth === 'tabs' ? '\t'.repeat(depth) : ' '.repeat(depth * indentWidth);
 
   const formatHtml = html => {
     const { tokens, implied, stray } = addOptionalEndTags(getFormatTokens(html));
-    const source = (start, end) => tokens.slice(start, end).filter((_, offset) => !implied.has(start + offset)).join('');
     const voidTags = getVoidTags(tokens);
+    const print = (token, depth) => maxLineWidth === null ? token : wrapStartTag(token, {
+      indent: indent(depth), attributeIndent: indent(depth + 1), maxWidth: maxLineWidth,
+    });
+    // Tags inside preformatted elements are part of the contents that stay as they are.
+    const printSpan = (start, end, depth) => {
+      let text = '';
+      let openPreformatted = 0;
+      for (let index = start; index < end; index += 1) {
+        if (implied.has(index)) continue;
+        const token = tokens[index];
+        text += openPreformatted ? token : print(token, depth);
+        if (preformattedElements.has(getOpeningTag(token)) && !voidTags.has(index)) openPreformatted += 1;
+        else if (openPreformatted && preformattedElements.has(getClosingTag(token))) openPreformatted -= 1;
+      }
+      return text;
+    };
     const preserved = getPreservedSpans(tokens, voidTags);
     const lines = [];
     let depth = 0;
@@ -274,12 +291,12 @@ const FormatterTool = () => {
       const token = tokens[index];
       const end = preserved.get(index);
       if (end !== undefined) {
-        lines.push(indent(depth) + source(index, end + 1));
+        lines.push(indent(depth) + printSpan(index, end + 1, depth));
         index = end;
         continue;
       }
       if (getRawTextTag(token) || isCdata(token)) {
-        lines.push(indent(depth) + token);
+        lines.push(indent(depth) + print(token, depth));
         continue;
       }
       const closing = getClosingTag(token);
@@ -294,8 +311,8 @@ const FormatterTool = () => {
         const nextText = tokens[index + 1];
         const nextClosing = tokens[index + 2];
         const closesInline = !isVoid && nextText && !nextText.trim().startsWith('<') && nextClosing && getClosingTag(nextClosing) === opening;
-        if (closesInline) { lines.push(indent(depth) + source(index, index + 3)); index += 2; }
-        else { lines.push(indent(depth) + token); if (!isVoid) depth += 1; }
+        if (closesInline) { lines.push(indent(depth) + printSpan(index, index + 3, depth)); index += 2; }
+        else { lines.push(indent(depth) + print(token, depth)); if (!isVoid) depth += 1; }
         continue;
       }
       if (token.trim()) lines.push(indent(depth) + token.trim());
@@ -365,6 +382,10 @@ const FormatterTool = () => {
         <legend className={styles.label}>Indentation</legend>
         {[2, 4, 'tabs'].map(width => <label key={width}><input type="radio" name="formatter-indent" checked={indentWidth === width} onChange={() => setIndentWidth(width)} />{width === 'tabs' ? 'Tabs' : width + ' spaces'}</label>)}
       </fieldset>
+      {mode === 'HTML' && <fieldset className={styles.indentOptions}>
+        <legend className={styles.label}>Wrap attributes at width</legend>
+        {[null, 80, 100, 120].map(width => <label key={width ?? 'off'}><input type="radio" name="formatter-line-width" checked={maxLineWidth === width} onChange={() => setMaxLineWidth(width)} />{width ?? 'Off'}</label>)}
+      </fieldset>}
       <div className={styles.actions}>
         <button onClick={handleFormat} className={styles.btnPrimary}>Format {mode}</button>
         <button onClick={handleCopy} className={styles.btnSecondary}>Copy</button>

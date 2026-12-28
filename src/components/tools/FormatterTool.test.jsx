@@ -569,6 +569,87 @@ describe('FormatterTool', () => {
     }
   )
 
+  describe('attribute wrapping', () => {
+    const format = (value, options = []) => {
+      renderTool()
+      options.forEach(name => fireEvent.click(screen.getByRole('radio', { name })))
+      const input = screen.getByLabelText('Input HTML:')
+      const run = source => {
+        fireEvent.change(input, { target: { value: source } })
+        fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+        return screen.getByLabelText('Formatted HTML:').value
+      }
+      const result = run(value)
+      expect(run(result)).toBe(result)
+      return result
+    }
+    const long = 'x'.repeat(40)
+    const attributes = `class="${long}"   data-name='${long}' hidden`
+
+    it('is off by default and leaves start tags as they are', () => {
+      const result = format(`<div ${attributes}><hr ${attributes}></div>`)
+      expect(screen.getByRole('radio', { name: 'Off' })).toBeChecked()
+      expect(result).toBe(`<div ${attributes}>\n  <hr ${attributes}>\n</div>`)
+    })
+
+    it.each([['2 spaces', '  '], ['4 spaces', '    '], ['Tabs', '\t']])('puts each attribute on its own line with %s', (option, unit) => {
+      const wrapped = depth => [`class="${long}"`, `data-name='${long}'`, 'hidden'].map(text => unit.repeat(depth + 1) + text)
+      expect(format(`<main><section ${attributes}><hr ${attributes}><p id="a">b</p></section></main>`, [option, '80'])).toBe([
+        '<main>',
+        unit + '<section', ...wrapped(1), unit + '>',
+        unit.repeat(2) + '<hr', ...wrapped(2), unit.repeat(2) + '>',
+        unit.repeat(2) + '<p id="a">b</p>',
+        unit + '</section>',
+        '</main>',
+      ].join('\n'))
+    })
+
+    it.each([[80, 100], [100, 120]])('uses the selected width: %i', (width, wider) => {
+      const tag = `<hr id="a" class="${'x'.repeat(width - 21)}">`
+      expect(tag).toHaveLength(width - 1)
+      expect(format(`<div>${tag}</div>`, [String(width)])).toContain('<hr\n')
+      fireEvent.click(screen.getByRole('radio', { name: String(wider) }))
+      fireEvent.click(screen.getByRole('button', { name: 'Format HTML' }))
+      expect(screen.getByLabelText('Formatted HTML:')).toHaveValue(`<div>\n  ${tag}\n</div>`)
+    })
+
+    it('wraps inline tags without adding spaces to the text', () => {
+      expect(format(`<p>a <a href="${long}" title="${long}">b</a>, <b class="c">d</b></p>`, ['80'])).toBe([
+        '<p>a <a', `  href="${long}"`, `  title="${long}"`, '>b</a>, <b class="c">d</b></p>',
+      ].join('\n'))
+    })
+
+    it.each(['pre', 'listing'])('wraps the start tag of <%s> but not its contents', tag => {
+      const contents = `\n  a  <b ${attributes}>c</b>\n`
+      expect(format(`<${tag} ${attributes}>${contents}</${tag}><hr ${attributes}>`, ['80'])).toBe([
+        `<${tag}`, `  class="${long}"`, `  data-name='${long}'`, `  hidden`, `>${contents}</${tag}>`,
+        '<hr', `  class="${long}"`, `  data-name='${long}'`, '  hidden', '>',
+      ].join('\n'))
+    })
+
+    it.each(['script', 'style', 'textarea', 'iframe'])('wraps the start tag of <%s> but not its contents', tag => {
+      const contents = `\n  "<b ${attributes}>"  \n`
+      expect(format(`<${tag} ${attributes}>${contents}</${tag}>`, ['80'])).toBe([
+        `<${tag}`, `  class="${long}"`, `  data-name='${long}'`, `  hidden`, `>${contents}</${tag}>`,
+      ].join('\n'))
+    })
+
+    it('leaves comments and CDATA sections alone and keeps self-closing SVG tags', () => {
+      const comment = `<!-- <b ${attributes}> -->`
+      const cdata = `<![CDATA[<b ${attributes}>]]>`
+      expect(format(`<div>${comment}<svg>${cdata}<path d="${long}" class="${long}"/></svg></div>`, ['80'])).toBe([
+        `<div>${comment}<svg>${cdata}<path`, `  d="${long}"`, `  class="${long}"`, '/></svg></div>',
+      ].join('\n'))
+    })
+
+    it('is offered for HTML only', () => {
+      renderTool()
+      expect(screen.getByRole('group', { name: 'Wrap attributes at width' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('radio', { name: 'CSS' }))
+      expect(screen.queryByRole('group', { name: 'Wrap attributes at width' })).not.toBeInTheDocument()
+    })
+  })
+
   it('formats CSS with the selected indentation', async () => {
     const user = userEvent.setup()
     renderTool()
