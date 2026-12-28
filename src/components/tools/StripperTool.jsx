@@ -17,11 +17,27 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
     const blockElements = new Set(['ADDRESS','ARTICLE','ASIDE','BLOCKQUOTE','DETAILS','DIALOG','DIV','DL','DT','DD','FIELDSET','FIGURE','FOOTER','FORM','H1','H2','H3','H4','H5','H6','HEADER','LI','MAIN','NAV','OL','P','PRE','SECTION','TABLE','TR','UL']);
     const whitespaceSensitive = new Set(['PRE', 'CODE', 'TEXTAREA']);
     const runs = [];
+    // Keep ID lookup local to this input, including forward references.
+    const elementsById = new Map();
+    if (temp.querySelector('[aria-labelledby]')) {
+      temp.querySelectorAll('[id]').forEach(element => {
+        if (element.id && !elementsById.has(element.id)) elementsById.set(element.id, element);
+      });
+    }
+    const emittedLabels = new WeakSet();
     const append = (text, preserve) => {
       if (!text) return;
       const last = runs.at(-1);
       if (last?.preserve === preserve) last.text += text;
       else runs.push({ text, preserve });
+    };
+    const labelText = node => {
+      if (node.nodeType === Node.TEXT_NODE) return node.nodeValue;
+      if (node.nodeType !== Node.ELEMENT_NODE || node.localName === 'script' || node.localName === 'style') return '';
+      if (node.nodeName === 'BR') return ' ';
+      if (node.nodeName === 'IMG') return node.getAttribute('alt') || node.getAttribute('aria-label') || '';
+      const content = Array.from(node.childNodes, labelText).join('');
+      return content.trim() ? content : node.getAttribute('aria-label') || content;
     };
     // Counts the items of a list and returns the text in front of each one.
     const createMarker = (list, depth) => {
@@ -44,15 +60,18 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
         return;
       }
       if (node.nodeType !== Node.ELEMENT_NODE && node.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return;
-      if (node.localName === 'script' || node.localName === 'style') return;
+      if (node.localName === 'script' || node.localName === 'style' || emittedLabels.has(node)) return;
       if (node.nodeName === 'BR') {
         append('\n', inWhitespaceSensitive);
         return;
       }
       if (node.nodeName === 'IMG') {
         const alt = node.getAttribute('alt');
-        if (alt?.trim()) append(alt, inWhitespaceSensitive);
-        return;
+        if (alt?.trim()) {
+          append(alt, inWhitespaceSensitive);
+          if (elementsById.get(node.id) === node) emittedLabels.add(node);
+          return;
+        }
       }
       const block = !inWhitespaceSensitive && blockElements.has(node.nodeName);
       const preserve = inWhitespaceSensitive || whitespaceSensitive.has(node.nodeName);
@@ -67,12 +86,38 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
       const extractedText = () => runs.slice(Math.max(0, start - 1)).map(run => run.text).join('').slice(offset).trim();
       const childDepth = isList ? listDepth + 1 : listDepth;
       node.childNodes.forEach(child => extract(child, preserve, childDepth, childMarker));
+      const labelledBy = node.getAttribute?.('aria-labelledby')?.trim();
       const accessibleName = node.getAttribute?.('aria-label')?.trim();
-      if (accessibleName && !extractedText()) append(accessibleName.replace(/\s+/g, ' '), inWhitespaceSensitive);
-      if (href) {
-        const label = extractedText();
-        if (!label) append(href, preserve);
-        else if (label !== href) append(' (' + href + ')', preserve);
+      const isLabel = elementsById.get(node.id) === node;
+      if (labelledBy || accessibleName || href || isLabel) {
+        let text = extractedText();
+        let hasLabel = false;
+        if (labelledBy && !text) {
+          const labels = [];
+          for (const id of new Set(labelledBy.split(/\s+/))) {
+            const element = elementsById.get(id);
+            if (!element || element === node || element.contains(node)) continue;
+            if (emittedLabels.has(element)) {
+              hasLabel = true;
+              continue;
+            }
+            const label = labelText(element).replace(/\s+/g, ' ').trim();
+            if (!label) continue;
+            labels.push(label);
+            emittedLabels.add(element);
+          }
+          text = labels.join(' ');
+          if (text) append(text, preserve);
+        }
+        if (accessibleName && !text && !hasLabel) {
+          text = accessibleName.replace(/\s+/g, ' ');
+          append(text, inWhitespaceSensitive);
+        }
+        if (href) {
+          if (!text) append(href, preserve);
+          else if (text !== href) append(' (' + href + ')', preserve);
+        }
+        if (isLabel && text) emittedLabels.add(node);
       }
       if (cell) append('\t', false);
       if (block) append('\n', false);
