@@ -322,6 +322,66 @@ describe('DiffTool', () => {
     expect(screen.queryByText('Comparison copied to clipboard!')).not.toBeInTheDocument()
   })
 
+  it('copies and downloads a standard unified diff without changing the existing exports', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    renderTool()
+    fireEvent.change(screen.getByLabelText('Original Text:'), { target: { value: 'same\nold' } })
+    fireEvent.change(screen.getByLabelText('Modified Text:'), { target: { value: 'same\nnew\n' } })
+    const copyUnified = screen.getByRole('button', { name: 'Copy Unified Diff' })
+    const downloadUnified = screen.getByRole('button', { name: 'Download Unified Diff' })
+    expect(copyUnified).toBeDisabled()
+    expect(downloadUnified).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
+    expect(copyUnified).toBeEnabled()
+    expect(downloadUnified).toBeEnabled()
+    const expected = '--- a/original.txt\n+++ b/original.txt\n@@ -1,2 +1,2 @@\n same\n-old\n\\ No newline at end of file\n+new\n'
+    fireEvent.click(copyUnified)
+    expect(await screen.findByText('Unified diff copied to clipboard!')).toBeInTheDocument()
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(expected)
+    fireEvent.click(downloadUnified)
+    expect(downloadTextFile).toHaveBeenLastCalledWith(expected, 'comparison.patch')
+    expect(await screen.findByText('Unified diff downloaded.')).toBeInTheDocument()
+
+    const readable = '  same\n- old\n+ new\n[Final newline added]'
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Diff' }))
+    expect(writeText).toHaveBeenLastCalledWith(readable)
+    fireEvent.click(screen.getByRole('button', { name: 'Download Diff' }))
+    expect(downloadTextFile).toHaveBeenLastCalledWith(readable, 'comparison.diff.txt')
+  })
+
+  it('disables unified diff export when there are no differences and uses the exact inputs regardless of compare options', () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    renderTool()
+    const original = screen.getByLabelText('Original Text:')
+    const modified = screen.getByLabelText('Modified Text:')
+    fireEvent.change(original, { target: { value: 'a\nb\n' } })
+    fireEvent.change(modified, { target: { value: 'a\nb\n' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
+    expect(screen.getByRole('button', { name: 'Copy Unified Diff' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Download Unified Diff' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Download Diff' })).toBeEnabled()
+
+    fireEvent.change(original, { target: { value: 'a  b\n' } })
+    fireEvent.change(modified, { target: { value: 'a b\n' } })
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Ignore whitespace differences' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
+    expect(screen.getByText(/^Added:/)).toHaveTextContent('Added: 0 | Removed: 0 | Unchanged: 1')
+    fireEvent.click(screen.getByRole('button', { name: 'Download Unified Diff' }))
+    const exactPatch = '--- a/original.txt\n+++ b/original.txt\n@@ -1 +1 @@\n-a  b\n+a b\n'
+    expect(downloadTextFile).toHaveBeenLastCalledWith(exactPatch, 'comparison.patch')
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Ignore whitespace differences' }))
+    expect(screen.getByRole('button', { name: 'Copy Unified Diff' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Download Unified Diff' })).toBeDisabled()
+    fireEvent.change(original, { target: { value: 'a\n' } })
+    fireEvent.change(modified, { target: { value: 'a\nb\n' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Unified Diff' }))
+    expect(writeText).toHaveBeenCalledExactlyOnceWith('--- a/original.txt\n+++ b/original.txt\n@@ -1 +1,2 @@\n a\n+b\n')
+  })
+
   it('clears the comparison', () => {
     renderTool()
     fireEvent.change(screen.getByPlaceholderText('Paste original text here...'), { target: { value: 'a' } })

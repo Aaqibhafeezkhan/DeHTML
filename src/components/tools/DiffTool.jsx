@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useToast } from '../../context/ToastContext';
-import { computeTextDiff, countDiffLines, groupDiffLines, highlightDiffWords } from '../../utils/textTools';
+import { buildUnifiedDiff, computeTextDiff, countDiffLines, groupDiffLines, highlightDiffWords } from '../../utils/textTools';
 import { downloadTextFile } from '../../utils/downloadText';
 import styles from './ToolLayout.module.css';
 
@@ -57,10 +57,18 @@ const DiffTool = () => {
   const [ignoreBlankLines, setIgnoreBlankLines] = useState(false);
   const [highlightWords, setHighlightWords] = useState(false);
   const [diffResult, setDiffResult] = useState(null);
+  const [unifiedDiff, setUnifiedDiff] = useState(null);
+
+  const invalidateResult = () => {
+    setDiffResult(null);
+    setUnifiedDiff(null);
+  };
 
   const computeDiff = () => {
     const result = computeTextDiff(text1, text2, ignoreWhitespace, ignoreBlankLines);
     setDiffResult(result);
+    // The patch always describes the exact inputs so it applies to the original file.
+    setUnifiedDiff(buildUnifiedDiff(text1, text2));
     addToast(result.length ? 'Diff calculated.' : 'No differences found.', 'success');
   };
 
@@ -83,24 +91,39 @@ const DiffTool = () => {
     else addToast('There is no comparison output to download.', 'warning');
   };
 
+  const handleCopyUnified = async () => {
+    if (!unifiedDiff) return;
+    try {
+      await navigator.clipboard.writeText(unifiedDiff);
+      addToast('Unified diff copied to clipboard!', 'success');
+    } catch {
+      addToast('Failed to copy to clipboard.', 'error');
+    }
+  };
+
+  const handleDownloadUnified = () => {
+    if (downloadTextFile(unifiedDiff || '', 'comparison.patch')) addToast('Unified diff downloaded.', 'success');
+    else addToast('There is no unified diff to download.', 'warning');
+  };
+
   return (
     <div className={styles.container}>
       <div className={styles.editorGrid}>
         <div className={styles.inputGroup}>
           <label className={styles.label} htmlFor="diff-original">Original Text:</label>
-          <textarea id="diff-original" value={text1} onChange={e => { setText1(e.target.value); setDiffResult(null); }} placeholder="Paste original text here..." className={styles.textarea} />
+          <textarea id="diff-original" value={text1} onChange={e => { setText1(e.target.value); invalidateResult(); }} placeholder="Paste original text here..." className={styles.textarea} />
         </div>
         <div className={styles.inputGroup}>
           <label className={styles.label} htmlFor="diff-modified">Modified Text:</label>
-          <textarea id="diff-modified" value={text2} onChange={e => { setText2(e.target.value); setDiffResult(null); }} placeholder="Paste modified text here..." className={styles.textarea} />
+          <textarea id="diff-modified" value={text2} onChange={e => { setText2(e.target.value); invalidateResult(); }} placeholder="Paste modified text here..." className={styles.textarea} />
         </div>
       </div>
       <label className={styles.label}>
-        <input type="checkbox" checked={ignoreWhitespace} onChange={e => { setIgnoreWhitespace(e.target.checked); setDiffResult(null); }} />
+        <input type="checkbox" checked={ignoreWhitespace} onChange={e => { setIgnoreWhitespace(e.target.checked); invalidateResult(); }} />
         Ignore whitespace differences
       </label>
       <label className={styles.label}>
-        <input type="checkbox" checked={ignoreBlankLines} onChange={e => { setIgnoreBlankLines(e.target.checked); setDiffResult(null); }} />
+        <input type="checkbox" checked={ignoreBlankLines} onChange={e => { setIgnoreBlankLines(e.target.checked); invalidateResult(); }} />
         Ignore blank lines
       </label>
       <label className={styles.label}>
@@ -109,10 +132,12 @@ const DiffTool = () => {
       </label>
       <div className={styles.actions}>
         <button onClick={computeDiff} className={styles.btnPrimary}>Compare Texts</button>
-        <button onClick={() => { setText1(text2); setText2(text1); setDiffResult(null); }} className={styles.btnSecondary}>Swap Texts</button>
-        <button onClick={() => { setText1(''); setText2(''); setDiffResult(null); }} className={styles.btnOutline}>Clear</button>
+        <button onClick={() => { setText1(text2); setText2(text1); invalidateResult(); }} className={styles.btnSecondary}>Swap Texts</button>
+        <button onClick={() => { setText1(''); setText2(''); invalidateResult(); }} className={styles.btnOutline}>Clear</button>
         <button onClick={handleCopy} disabled={!diffResult || !diffResult.length} className={styles.btnSecondary}>Copy Diff</button>
         <button onClick={handleDownload} disabled={!diffResult || !diffResult.length} className={styles.btnSecondary}>Download Diff</button>
+        <button onClick={handleCopyUnified} disabled={!unifiedDiff} className={styles.btnSecondary}>Copy Unified Diff</button>
+        <button onClick={handleDownloadUnified} disabled={!unifiedDiff} className={styles.btnSecondary}>Download Unified Diff</button>
       </div>
       {diffResult !== null && (
         <div className={styles.resultArea} role="region" aria-labelledby="diff-output-heading">
