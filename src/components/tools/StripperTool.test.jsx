@@ -49,33 +49,40 @@ describe('StripperTool', () => {
     expect(screen.getByTestId('output-value').textContent).toBe(expected)
   })
 
+  it.each([
+    ['IDs in reference order', '<button aria-labelledby="b missing a b"></button><span id="a">First</span><span id="b">Second</span>', 'Second First'],
+    ['missing IDs', '<button aria-labelledby="missing" aria-label="Fallback"></button>', 'Fallback'],
+    ['empty references', '<button aria-labelledby="  " aria-label="Fallback"></button>', 'Fallback'],
+    ['an earlier label', '<span id="save">Save</span><button aria-labelledby="save" aria-label="Save"></button>', 'Save'],
+    ['a shared label', '<button aria-labelledby="a"></button><button aria-labelledby="a"></button><span id="a">Shared</span>', 'Shared'],
+    ['visible button text', '<button aria-labelledby="a">Read</button><span id="a"> me</span>', 'Read me'],
+    ['script and style targets', '<button aria-labelledby="s css" aria-label="Text"></button><script id="s">run()</script><style id="css">p{}</style>', 'Text'],
+    ['nested markup', '<button aria-labelledby="a"></button><span id="a">Read<script>noop()</script><style>p{}</style><br><img alt="more"></span>', 'Read more'],
+    ['an image without alt', '<p><img aria-labelledby="a"></p><p>More</p><span id="a">Photo</span>', 'Photo\nMore'],
+    ['unrelated hidden text', '<span hidden>Hidden</span><span aria-hidden="true"> content</span>', 'Hidden content'],
+  ])('handles aria-labelledby with %s', (_, html, expected) => {
+    render(<TestWrapper initialInput={html} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }))
+    act(() => vi.advanceTimersByTime(300))
+    expect(screen.getByTestId('output-value').textContent).toBe(expected)
+  })
+
+  it('resolves labelled text for batches of controls without repeating shared IDs', () => {
+    const count = 120
+    const labels = Array.from({ length: count }, (_, i) => `<span id="label-${i}">Label ${i}</span>`).join('')
+    const controls = Array.from({ length: count }, (_, i) => `<p><button aria-labelledby="label-${i} label-${i}"></button><button aria-labelledby="label-${i}"></button></p>`).join('')
+    render(<TestWrapper initialInput={`${controls}${labels}`} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }))
+    act(() => vi.advanceTimersByTime(300))
+    expect(screen.getByTestId('output-value').textContent).toBe(Array.from({ length: count }, (_, i) => `Label ${i}`).join('\n'))
+  })
+
   it('shows the destination of an icon-only link after its label', () => {
     render(<TestWrapper initialInput={'<a href="/" aria-label="Home"><svg></svg></a>'} />)
     fireEvent.click(screen.getByRole('checkbox', { name: 'Include link destinations' }))
     fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }))
     act(() => vi.advanceTimersByTime(300))
     expect(screen.getByTestId('output-value').textContent).toBe('Home (/)')
-  })
-
-  it('resolves aria-labelledby references when the referenced element has no extracted text', () => {
-    render(<TestWrapper initialInput={'<input id="submit-label" type="button" value="Submit"><button aria-labelledby="submit-label"><svg></svg></button>'} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }))
-    act(() => vi.advanceTimersByTime(300))
-    expect(screen.getByTestId('output-value').textContent).toBe('Submit')
-  })
-
-  it('resolves multiple aria-labelledby IDs in order and avoids duplicate or missing references', () => {
-    render(<TestWrapper initialInput={'<button aria-labelledby="first missing second first"><svg></svg></button><span id="first">Close</span> <span id="second">dialog</span>'} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }))
-    act(() => vi.advanceTimersByTime(300))
-    expect(screen.getByTestId('output-value').textContent).toBe('Close dialog')
-  })
-
-  it('supports nested aria-labelledby references without repeating the resolved name', () => {
-    render(<TestWrapper initialInput={'<span id="word">settings</span><span id="label" aria-labelledby="word"></span><button aria-labelledby="label"><svg></svg></button>'} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }))
-    act(() => vi.advanceTimersByTime(300))
-    expect(screen.getByTestId('output-value').textContent).toBe('settings')
   })
 
   it('strips html asynchronously', async () => {
