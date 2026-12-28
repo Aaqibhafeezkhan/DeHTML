@@ -6,6 +6,7 @@ import styles from './ToolLayout.module.css';
 const StripperTool = ({ input, setInput, output, setOutput }) => {
   const { addToast } = useToast();
   const [includeLinks, setIncludeLinks] = useState(false);
+  const [includeFormValues, setIncludeFormValues] = useState(false);
   const [isStripping, setIsStripping] = useState(false);
   const stripTimeoutRef = useRef(null);
   const importRef = useRef(0);
@@ -30,6 +31,44 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
       const last = runs.at(-1);
       if (last?.preserve === preserve) last.text += text;
       else runs.push({ text, preserve });
+    };
+    // Values that are never visible form state (or must stay private).
+    const skippedValueTypes = new Set(['password', 'file', 'hidden', 'image']);
+    const inputType = node => (node.getAttribute('type') || 'text').trim().toLowerCase() || 'text';
+    // Returns the safe, visible value of an input, or '' when it has none.
+    const controlValue = node => {
+      if (node.nodeName !== 'INPUT') return '';
+      const type = inputType(node);
+      if (skippedValueTypes.has(type)) return '';
+      const value = (node.getAttribute('value') ?? '').replace(/\s+/g, ' ').trim();
+      if (type === 'checkbox' || type === 'radio') {
+        if (!node.checked) return '';
+        return value && value.toLowerCase() !== 'on' ? value : '';
+      }
+      return value;
+    };
+    const controlLabelsText = node => {
+      if (!node.labels) return '';
+      return Array.from(node.labels, label => labelText(label).replace(/\s+/g, ' ').trim())
+        .filter(Boolean)
+        .join(' ');
+    };
+    // True when *needle* already appears in *haystack* as a whole word or phrase.
+    const mentions = (haystack, needle) => {
+      const text = haystack.toLowerCase();
+      const value = needle.toLowerCase();
+      if (!text || !value) return false;
+      if (text === value) return true;
+      const escaped = value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, 'u').test(text);
+    };
+    // Append a form value as its own word so it never joins neighbouring text.
+    const appendFormValue = value => {
+      if (!value) return;
+      const last = runs.at(-1);
+      if (last?.text && !/\s$/.test(last.text)) append(' ', false);
+      append(value, false);
+      append(' ', false);
     };
     const labelText = node => {
       if (node.nodeType === Node.TEXT_NODE) return node.nodeValue;
@@ -85,10 +124,32 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
       const offset = runs.at(-1)?.text.length ?? 0;
       const extractedText = () => runs.slice(Math.max(0, start - 1)).map(run => run.text).join('').slice(offset).trim();
       const childDepth = isList ? listDepth + 1 : listDepth;
-      node.childNodes.forEach(child => extract(child, preserve, childDepth, childMarker));
+      if (includeFormValues && node.nodeName === 'SELECT') {
+        // Only the chosen options are visible, not the whole option list.
+        // Read the markup: a single select displays its last marked option,
+        // or its first option when none is marked; a multiple select shows
+        // only the options marked selected.
+        const options = Array.from(node.querySelectorAll('option'));
+        const marked = options.filter(option => option.hasAttribute('selected'));
+        const chosen = node.hasAttribute('multiple') ? marked : [marked.at(-1) || options[0]].filter(Boolean);
+        const selected = [...new Set(chosen.map(option =>
+          (option.textContent || option.getAttribute('label') || '').replace(/\s+/g, ' ').trim()
+        ).filter(Boolean))];
+        if (selected.length) {
+          const value = selected.join(', ');
+          if (!mentions(controlLabelsText(node), value)) {
+            const last = runs.at(-1);
+            if (last?.text && !/\s$/.test(last.text)) append(' ', false);
+            append(value, preserve);
+          }
+        }
+      } else {
+        node.childNodes.forEach(child => extract(child, preserve, childDepth, childMarker));
+      }
       const labelledBy = node.getAttribute?.('aria-labelledby')?.trim();
       const accessibleName = node.getAttribute?.('aria-label')?.trim();
       const isLabel = elementsById.get(node.id) === node;
+      let ownLabelText = '';
       if (labelledBy || accessibleName || href || isLabel) {
         let text = extractedText();
         let hasLabel = false;
@@ -118,6 +179,27 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
           else if (text !== href) append(' (' + href + ')', preserve);
         }
         if (isLabel && text) emittedLabels.add(node);
+        ownLabelText = text || '';
+      }
+      if (includeFormValues && node.nodeName === 'INPUT') {
+        const type = inputType(node);
+        const value = controlValue(node);
+        const inLabel = node.closest?.('label');
+        // Checked boxes and radios inside a label are added after the label text.
+        const deferred = (type === 'checkbox' || type === 'radio') && inLabel;
+        if (value && !deferred) {
+          const shown = [ownLabelText, accessibleName || '', controlLabelsText(node)].join(' ');
+          if (!mentions(shown, value)) appendFormValue(value);
+        }
+      }
+      if (includeFormValues && node.nodeName === 'LABEL') {
+        const shown = extractedText();
+        for (const input of node.querySelectorAll('input')) {
+          const type = inputType(input);
+          if ((type !== 'checkbox' && type !== 'radio') || input.closest('label') !== node) continue;
+          const value = controlValue(input);
+          if (value && !mentions(shown, value)) appendFormValue(value);
+        }
       }
       if (cell) append('\t', false);
       if (block) append('\n', false);
@@ -170,6 +252,7 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
   };
   const handleReset = () => {
     setIncludeLinks(false);
+    setIncludeFormValues(false);
     importRef.current++;
     clearTimeout(stripTimeoutRef.current);
     stripTimeoutRef.current = null;
@@ -195,6 +278,10 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
       <label>
         <input type="checkbox" checked={includeLinks} disabled={isStripping}
           onChange={e => setIncludeLinks(e.target.checked)} /> Include link destinations
+      </label>
+      <label>
+        <input type="checkbox" checked={includeFormValues} disabled={isStripping}
+          onChange={e => setIncludeFormValues(e.target.checked)} /> Include form values
       </label>
       <div className={styles.actions}>
         <button onClick={handleStrip} disabled={isStripping} className={styles.btnPrimary}>{isStripping ? 'Stripping...' : 'Strip HTML Tags'}</button>
