@@ -3,6 +3,17 @@ const quotedStringOrComment = /"(?:\\[\s\S]|[^"\\])*(?:"|\\?$)|'(?:\\[\s\S]|[^'\
 const sourceMapDirective = /^\/\*[@#]\s*sourceMappingURL=\S*\s*\*\/$/
 const isRetainedComment = comment => comment.startsWith('/*!') || sourceMapDirective.test(comment)
 
+// Punctuation that cannot merge with a neighbouring token once a comment is removed.
+const commentLeftBoundary = new Set(['(', ')', '[', ']', '{', '}', ',', ':', ';', '"', "'"])
+const commentRightBoundary = new Set([')', ']', '}', '{', '[', ',', ':', ';', '"', "'"])
+function commentJoinsTokens(css, index, length) {
+  const before = css[index - 1]
+  const after = css[index + length]
+  if (before === undefined || after === undefined) return false
+  if (/\s/.test(before) || /\s/.test(after)) return false
+  return !commentLeftBoundary.has(before) && !commentRightBoundary.has(after)
+}
+
 const escape = /\\(?:[\da-f]{1,6}(?:\r\n|\s)?|[\s\S])/
 // The parts of a stylesheet that matter for finding where declarations start.
 const stylesheetPart = [
@@ -120,6 +131,19 @@ function createContext() {
       declaration = true
       return isValue
     },
+    // True when a space between two tight tokens keeps them as the same
+    // separate tokens. Selectors stay tight: '.a/**/.b' is '.a.b', while
+    // '.a .b' would become a descendant combinator.
+    separatesTokens(after) {
+      if (parens.length > 0) return parens.at(-1) !== 'selector'
+      if (inAtRulePrelude()) return true
+      if (blocks.length === 0) return false
+      if (!inDeclarationBlock()) return false
+      if (declaration) return true
+      // A nested selector inside a rule looks like a property name until
+      // the '{' that opens its block shows up.
+      return !/^[^;{}]*\{/.test(after)
+    },
   }
 }
 
@@ -202,6 +226,12 @@ export function minifyCss(css) {
       if (isRetainedComment(token)) {
         retainedChunks.push({ text: outside, token })
         outside = ''
+      } else if (commentJoinsTokens(css, index, token.length)) {
+        // A removed comment separates the tokens around it. Keep one space
+        // where dropping it would join them into a different token.
+        output += flush(outside)
+        outside = ''
+        if (context.separatesTokens(css.slice(cursor)) && !/\s$/.test(output)) outside = ' '
       }
       continue
     }

@@ -161,4 +161,24 @@ describe('minifyCss', () => {
     const input = '.a { /*! one */ --x: a  /*!  two ; } */  b ; color : red }'
     expect(minifyCss(input)).toBe('.a{/*! one */ --x:a /*!  two ; } */ b;color:red}')
   })
+
+  it('keeps value tokens apart when a removed comment sits between them', () => {
+    expect(minifyCss('.a { margin: 0/**/0; --x: a/**/b }')).toBe('.a{margin:0 0;--x:a/**/b}')
+    expect(minifyCss('.a { font: 12px/**/serif; color: re/**/d }')).toBe('.a{font:12px serif;color:re d}')
+    expect(minifyCss('.a { margin: 1/**/.5; padding: 0/*a*//*b*/0 }')).toBe('.a{margin:1 .5;padding:0 0}')
+    expect(minifyCss('@media (min-width: 1/**/0px) { .a { color: red } }')).toBe('@media (min-width:1 0px){.a{color:red}}')
+    expect(minifyCss('@media/**/screen { .a { color: red } }')).toBe('@media screen{.a{color:red}}')
+  })
+
+  it('keeps selectors tight when a removed comment sits between compound parts', () => {
+    expect(minifyCss('.a/**/.b { color: red }')).toBe('.a.b{color:red}')
+    expect(minifyCss('.a { .child/**/.active { color: red } }')).toBe('.a{.child.active{color:red}}')
+    expect(minifyCss(':is(.a/**/.b) { color: red }')).toBe(':is(.a.b){color:red}')
+    expect(minifyCss('@supports selector(.a/**/.b) { .c { color: red } }')).toBe('@supports selector(.a.b){.c{color:red}}')
+  })
+
+  it('does not add spaces around punctuation when a comment is removed', () => {
+    expect(minifyCss('.a { color: red/**/; margin: /**/0; padding: 1/**/, 2 }')).toBe('.a{color:red;margin:0;padding:1,2}')
+    expect(minifyCss('.a { margin: 0 /**/ 0 }')).toBe('.a{margin:0 0}')
+  })
 })
