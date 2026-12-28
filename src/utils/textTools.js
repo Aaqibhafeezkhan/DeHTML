@@ -192,6 +192,122 @@ export function computeTextDiff(original, modified, ignoreWhitespace = false, ig
   return result;
 }
 
+const UNIFIED_DIFF_CONTEXT = 3;
+const NO_NEWLINE_MARKER = '\\ No newline at end of file';
+
+function splitLinesForDiff(value) {
+  if (value === '') return { lines: [], hasFinalNewline: false };
+  const lines = value.split(LINE_BREAK);
+  const endsWithNewline = hasFinalNewline(value);
+  if (endsWithNewline) lines.pop();
+  return { lines, hasFinalNewline: endsWithNewline };
+}
+
+// A line without a final newline is a different line from the same text with one,
+// so equal rows whose newline state differs become a removal plus an addition.
+function unifiedDiffRows(original, modified, originalInfo, modifiedInfo) {
+  const rows = computeTextDiff(original, modified, false, false).filter(row => row.type !== 'eof');
+  const result = [];
+  for (const row of rows) {
+    if (row.type === 'equal') {
+      const originalMissingNewline = !originalInfo.hasFinalNewline && row.originalLine === originalInfo.lines.length;
+      const modifiedMissingNewline = !modifiedInfo.hasFinalNewline && row.modifiedLine === modifiedInfo.lines.length;
+      if (originalMissingNewline !== modifiedMissingNewline) {
+        result.push({ type: 'removed', text: row.text, originalLine: row.originalLine, modifiedLine: null });
+        result.push({ type: 'added', text: row.text, originalLine: null, modifiedLine: row.modifiedLine });
+        continue;
+      }
+    }
+    result.push(row);
+  }
+  return result;
+}
+
+function formatUnifiedRange(start, count) {
+  return count === 1 ? String(start) : `${start},${count}`;
+}
+
+/**
+ * Builds a standard unified diff with git-style `a/` and `b/` headers and
+ * three lines of context that turns `original` into `modified`. It compares the
+ * exact inputs, so the readable comparison options never change the patch.
+ * Returns an empty string when the inputs are identical.
+ */
+export function buildUnifiedDiff(original, modified, options = {}) {
+  const originalText = String(original ?? '');
+  const modifiedText = String(modified ?? '');
+  const context = Number.isInteger(options.context) && options.context >= 0 ? options.context : UNIFIED_DIFF_CONTEXT;
+  const originalLabel = String(options.originalLabel || 'original.txt').replace(/[\r\n]/g, ' ');
+  // Both headers name the same file, as in a normal git diff, so the patch
+  // applies to the original file without a rename.
+  const modifiedLabel = String(options.modifiedLabel || options.originalLabel || 'original.txt').replace(/[\r\n]/g, ' ');
+  const originalInfo = splitLinesForDiff(originalText);
+  const modifiedInfo = splitLinesForDiff(modifiedText);
+  const rows = unifiedDiffRows(originalText, modifiedText, originalInfo, modifiedInfo);
+  const changes = [];
+  rows.forEach((row, index) => {
+    if (row.type !== 'equal') changes.push(index);
+  });
+  if (!changes.length) return '';
+
+  // Changes separated by more than twice the context belong to separate hunks.
+  const hunks = [];
+  let firstChange = changes[0];
+  let lastChange = changes[0];
+  for (let index = 1; index < changes.length; index += 1) {
+    if (changes[index] - lastChange - 1 <= 2 * context) {
+      lastChange = changes[index];
+    } else {
+      hunks.push([firstChange, lastChange]);
+      firstChange = changes[index];
+      lastChange = changes[index];
+    }
+  }
+  hunks.push([firstChange, lastChange]);
+
+  const lineBefore = (rowIndex, key) => {
+    for (let index = rowIndex - 1; index >= 0; index -= 1) {
+      if (rows[index][key] != null) return rows[index][key];
+    }
+    return 0;
+  };
+
+  const output = [`--- a/${originalLabel}`, `+++ b/${modifiedLabel}`];
+  for (const [first, last] of hunks) {
+    const start = Math.max(0, first - context);
+    const end = Math.min(rows.length, last + context + 1);
+    const hunkRows = rows.slice(start, end);
+    let oldStart = null;
+    let newStart = null;
+    let oldCount = 0;
+    let newCount = 0;
+    for (const row of hunkRows) {
+      if (row.type !== 'added') {
+        if (oldStart === null) oldStart = row.originalLine;
+        oldCount += 1;
+      }
+      if (row.type !== 'removed') {
+        if (newStart === null) newStart = row.modifiedLine;
+        newCount += 1;
+      }
+    }
+    // An empty side reports the line before the hunk (0 at the start of a file).
+    if (oldCount === 0) oldStart = lineBefore(start, 'originalLine');
+    if (newCount === 0) newStart = lineBefore(start, 'modifiedLine');
+    output.push(`@@ -${formatUnifiedRange(oldStart, oldCount)} +${formatUnifiedRange(newStart, newCount)} @@`);
+    for (const row of hunkRows) {
+      const prefix = row.type === 'added' ? '+' : row.type === 'removed' ? '-' : ' ';
+      output.push(prefix + row.text);
+      const originalLast = row.type !== 'added' && !originalInfo.hasFinalNewline
+        && row.originalLine === originalInfo.lines.length;
+      const modifiedLast = row.type !== 'removed' && !modifiedInfo.hasFinalNewline
+        && row.modifiedLine === modifiedInfo.lines.length;
+      if (originalLast || modifiedLast) output.push(NO_NEWLINE_MARKER);
+    }
+  }
+  return `${output.join('\n')}\n`;
+}
+
 const BLOCK_ELEMENTS = new Set(['address','article','aside','blockquote','body','caption','dd','details','dialog','div','dl','dt','fieldset','figcaption','figure','footer','form','h1','h2','h3','h4','h5','h6','header','hr','li','main','nav','ol','p','pre','section','summary','table','tbody','td','tfoot','th','thead','tr','ul']);
 const WHITESPACE_SENSITIVE_ELEMENTS = new Set(['pre', 'textarea', 'code']);
 
