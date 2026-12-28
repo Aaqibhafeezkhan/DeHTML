@@ -245,4 +245,83 @@ describe('StripperTool', () => {
     expect(screen.getByTestId('output-value').textContent).toBe(' a  b \tx');
   });
 
+  describe('form values option', () => {
+    const stripWithFormValues = html => {
+      const view = render(<TestWrapper initialInput={html} />)
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Include form values' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }))
+      act(() => vi.advanceTimersByTime(300))
+      const value = screen.getByLabelText('Plain Text Output:').value
+      view.unmount()
+      return value
+    }
+
+    it('leaves default output unchanged and is cleared by Reset', () => {
+      render(<TestWrapper initialInput={'<label for="n">Name</label><input id="n" value="Ada">'} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }))
+      act(() => vi.advanceTimersByTime(300))
+      expect(screen.getByLabelText('Plain Text Output:')).toHaveValue('Name')
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Include form values' }))
+      expect(screen.getByRole('checkbox', { name: 'Include form values' })).toBeChecked()
+      fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
+      expect(screen.getByRole('checkbox', { name: 'Include form values' })).not.toBeChecked()
+    })
+
+    it.each([
+      ['text, number and date inputs', '<input type="text" value="Ada"><input type="number" value="42"><input type="date" value="2026-12-28">', 'Ada 42 2026-12-28'],
+      ['an untyped input and a spaced value', '<input value="Grace"><input type="text" value="  Hopper  ">', 'Grace Hopper'],
+      ['a labelled input', '<label for="n">Name</label><input id="n" value="Ada">', 'Name Ada'],
+      ['a wrapping label', '<label>Email <input type="email" value="ada@example.org"></label>', 'Email ada@example.org'],
+      ['an aria-label fallback', '<input type="text" aria-label="City" value="London">', 'City London'],
+      ['a disabled input', '<label for="d">Plan</label><input id="d" value="Pro" disabled>', 'Plan Pro'],
+      ['a submit value', '<input type="submit" value="Send">', 'Send'],
+    ])('includes %s without duplicate labels', (_, html, expected) => {
+      expect(stripWithFormValues(html)).toBe(expected)
+    })
+
+    it.each([
+      ['label equals value', '<label for="c">Code</label><input id="c" value="Code">', 'Code'],
+      ['aria-label equals value', '<input aria-label="Phone" value="Phone">', 'Phone'],
+      ['wrapping label repeats value', '<label><input type="checkbox" value="Subscribe" checked>Subscribe</label>', 'Subscribe'],
+    ])('does not repeat a value already shown as its label: %s', (_, html, expected) => {
+      expect(stripWithFormValues(html)).toBe(expected)
+    })
+
+    it('includes a textarea once and skips empty controls', () => {
+      expect(stripWithFormValues('<textarea>Notes</textarea><input value=""><input type="text" value="   ">')).toBe('Notes')
+      expect(stripWithFormValues('<input type="text"><textarea></textarea>')).toBe('')
+    })
+
+    it('never exposes password, file or hidden values', () => {
+      const output = stripWithFormValues('<label>Password <input type="password" value="hunter2"></label><input type="file" value="C:\\Users\\me\\secret.pdf"><input type="hidden" value="csrf-token">')
+      expect(output).toBe('Password')
+      expect(output).not.toContain('hunter2')
+      expect(output).not.toContain('secret.pdf')
+      expect(output).not.toContain('csrf-token')
+    })
+
+    it('includes checked boxes and radios and skips unchecked ones', () => {
+      expect(stripWithFormValues('<input type="checkbox" value="free"><input type="radio" name="plan" value="basic"><input type="checkbox" checked>')).toBe('')
+      expect(stripWithFormValues('<input type="checkbox" value="pro" checked><input type="checkbox" value="extra">')).toBe('pro')
+      expect(stripWithFormValues('<label><input type="checkbox" value="newsletter" checked> Subscribe</label>')).toBe('Subscribe newsletter')
+      expect(stripWithFormValues('<label for="terms">Accept terms</label><input id="terms" type="checkbox" value="accepted" checked>')).toBe('Accept terms accepted')
+      expect(stripWithFormValues('<label><input type="radio" name="size" value="M" checked> Medium</label>')).toBe('Medium M')
+    })
+
+    it.each([
+      ['the selected option only', '<label for="color">Color</label><select id="color"><option>Red</option><option selected>Blue</option><option>Green</option></select>', 'Color Blue'],
+      ['the first option when none is marked', '<select><option>Red</option><option>Blue</option></select>', 'Red'],
+      ['every selected option of a multi-select', '<select multiple><option selected>Red</option><option>Blue</option><option selected>Green</option></select>', 'Red, Green'],
+      ['nothing for an empty multi-select', '<select multiple><option>Red</option><option>Blue</option></select>', ''],
+      ['the option displayed by a disabled select', '<select disabled><option>One</option><option selected>Two</option></select>', 'Two'],
+      ['nothing for an empty select', '<select></select>', ''],
+    ])('selects %s', (_, html, expected) => {
+      expect(stripWithFormValues(html)).toBe(expected)
+    })
+
+    it('does not repeat a selected option already shown as its label', () => {
+      expect(stripWithFormValues('<label for="s">Blue</label><select id="s"><option selected>Blue</option></select>')).toBe('Blue')
+    })
+  })
+
 })
