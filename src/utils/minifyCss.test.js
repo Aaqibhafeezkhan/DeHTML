@@ -25,6 +25,11 @@ describe('minifyCss', () => {
     expect(minifyCss(input)).toBe(`${start}.a{color:red;}/*! keep */${end}`)
   })
 
+  it('keeps a license comment immediately before a removed comment', () => {
+    const input = '/*! keep *//* drop */.a { margin: 0/**/0 }'
+    expect(minifyCss(input)).toBe('/*! keep */.a{margin:0 0}')
+  })
+
   it('removes lookalike comments and leaves quoted source map text alone', () => {
     const literal = '"/*#  sourceMappingURL=literal.css.map */"'
     const input = `/*# sourceURL=app.css */.a { content: ${literal}; }/*# sourceMappingURL=app.css.map is stale */`

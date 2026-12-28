@@ -229,7 +229,8 @@ export function minifyCss(css) {
       } else if (commentJoinsTokens(css, index, token.length)) {
         // A removed comment separates the tokens around it. Keep one space
         // where dropping it would join them into a different token.
-        output += flush(outside)
+        const beforeComment = flush(outside)
+        output += beforeComment
         outside = ''
         if (context.separatesTokens(css.slice(cursor)) && !/\s$/.test(output)) outside = ' '
       }
