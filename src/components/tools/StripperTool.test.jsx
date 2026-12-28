@@ -57,6 +57,27 @@ describe('StripperTool', () => {
     expect(screen.getByTestId('output-value').textContent).toBe('Home (/)')
   })
 
+  it('resolves aria-labelledby references when the referenced element has no extracted text', () => {
+    render(<TestWrapper initialInput={'<input id="submit-label" type="button" value="Submit"><button aria-labelledby="submit-label"><svg></svg></button>'} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }))
+    act(() => vi.advanceTimersByTime(300))
+    expect(screen.getByTestId('output-value').textContent).toBe('Submit')
+  })
+
+  it('resolves multiple aria-labelledby IDs in order and avoids duplicate or missing references', () => {
+    render(<TestWrapper initialInput={'<button aria-labelledby="first missing second first"><svg></svg></button><span id="first">Close</span> <span id="second">dialog</span>'} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }))
+    act(() => vi.advanceTimersByTime(300))
+    expect(screen.getByTestId('output-value').textContent).toBe('Close dialog')
+  })
+
+  it('supports nested aria-labelledby references without repeating the resolved name', () => {
+    render(<TestWrapper initialInput={'<span id="word">settings</span><span id="label" aria-labelledby="word"></span><button aria-labelledby="label"><svg></svg></button>'} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }))
+    act(() => vi.advanceTimersByTime(300))
+    expect(screen.getByTestId('output-value').textContent).toBe('settings')
+  })
+
   it('strips html asynchronously', async () => {
     render(<TestWrapper />)
     fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }))

@@ -16,6 +16,43 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
     temp.innerHTML = html;
     const blockElements = new Set(['ADDRESS','ARTICLE','ASIDE','BLOCKQUOTE','DETAILS','DIALOG','DIV','DL','DT','DD','FIELDSET','FIGURE','FOOTER','FORM','H1','H2','H3','H4','H5','H6','HEADER','LI','MAIN','NAV','OL','P','PRE','SECTION','TABLE','TR','UL']);
     const whitespaceSensitive = new Set(['PRE', 'CODE', 'TEXTAREA']);
+    const idElements = new Map();
+    temp.querySelectorAll('[id]').forEach(element => {
+      if (!idElements.has(element.id)) idElements.set(element.id, element);
+    });
+    const getAccessibleText = (element, visited = new Set()) => {
+      if (!element || visited.has(element)) return '';
+      visited.add(element);
+      if (element.nodeName === 'SCRIPT' || element.nodeName === 'STYLE') return '';
+      const references = element.getAttribute('aria-labelledby')?.trim().split(/\s+/).filter(Boolean) ?? [];
+      if (references.length) {
+        const names = [];
+        const seenNames = new Set();
+        const seenIds = new Set();
+        references.forEach(id => {
+          if (seenIds.has(id)) return;
+          seenIds.add(id);
+          const name = getAccessibleText(idElements.get(id), new Set(visited)).replace(/\s+/g, ' ').trim();
+          if (name && !seenNames.has(name)) {
+            names.push(name);
+            seenNames.add(name);
+          }
+        });
+        if (names.length) return names.join(' ');
+      }
+      const ariaLabel = element.getAttribute('aria-label')?.replace(/\s+/g, ' ').trim();
+      if (ariaLabel) return ariaLabel;
+      if (element.nodeName === 'IMG') return element.getAttribute('alt')?.trim() ?? '';
+      if (element.nodeName === 'INPUT' || element.nodeName === 'BUTTON') {
+        const value = element.getAttribute('value')?.trim();
+        if (value) return value;
+      }
+      return [...element.childNodes].map(child => {
+        if (child.nodeType === Node.TEXT_NODE) return child.nodeValue ?? '';
+        if (child.nodeType === Node.ELEMENT_NODE) return getAccessibleText(child, new Set(visited));
+        return '';
+      }).join(' ').replace(/\s+/g, ' ').trim();
+    };
     const runs = [];
     const append = (text, preserve) => {
       if (!text) return;
@@ -67,8 +104,9 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
       const extractedText = () => runs.slice(Math.max(0, start - 1)).map(run => run.text).join('').slice(offset).trim();
       const childDepth = isList ? listDepth + 1 : listDepth;
       node.childNodes.forEach(child => extract(child, preserve, childDepth, childMarker));
-      const accessibleName = node.getAttribute?.('aria-label')?.trim();
-      if (accessibleName && !extractedText()) append(accessibleName.replace(/\s+/g, ' '), inWhitespaceSensitive);
+      const accessibleName = getAccessibleText(node.getAttribute?.('aria-labelledby') ? node : null)
+        || node.getAttribute?.('aria-label')?.replace(/\s+/g, ' ').trim();
+      if (accessibleName && !extractedText()) append(accessibleName, 'accessible-name');
       if (href) {
         const label = extractedText();
         if (!label) append(href, preserve);
@@ -78,8 +116,20 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
       if (block) append('\n', false);
     };
     extract(temp);
+    const normalizeAccessibleText = value => value.replace(/\s+/g, ' ').trim();
+    const naturalText = normalizeAccessibleText(runs
+      .filter(run => run.preserve !== 'accessible-name')
+      .map(run => run.text)
+      .join(' '));
+    const emittedAccessibleNames = new Set();
     // Normalize only ordinary text; global trimming would erase actual content at the edges.
     return runs.map(({ text, preserve }, index) => {
+      if (preserve === 'accessible-name') {
+        const name = normalizeAccessibleText(text);
+        if (!name || naturalText.includes(name) || emittedAccessibleNames.has(name)) return '';
+        emittedAccessibleNames.add(name);
+        return name;
+      }
       const next = runs[index + 1];
       if (preserve === 'marker') return next && (next.text.trim() || !next.text.includes('\n')) ? text : text.trimEnd();
       if (preserve) return text;
