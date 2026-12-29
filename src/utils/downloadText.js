@@ -3,16 +3,19 @@ export function downloadTextFile(content, filename, dependencies = {}) {
   const documentRef = dependencies.documentRef || document;
   const urlApi = dependencies.urlApi || URL;
   const BlobClass = dependencies.BlobClass || Blob;
-  const blob = new BlobClass([content], { type: 'text/plain;charset=utf-8' });
-  const url = urlApi.createObjectURL(blob);
+  let url;
   try {
+    const blob = new BlobClass([content], { type: 'text/plain;charset=utf-8' });
+    url = urlApi.createObjectURL(blob);
     const link = documentRef.createElement('a');
     link.href = url;
     link.download = filename;
     link.click();
+    return true;
+  } catch {
+    return false;
   } finally {
     // Let the browser start consuming the URL before releasing it.
-    setTimeout(() => urlApi.revokeObjectURL(url), 0);
+    if (url !== undefined) setTimeout(() => urlApi.revokeObjectURL(url), 0);
   }
-  return true;
 }
