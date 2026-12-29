@@ -1,7 +1,19 @@
 const LINE_BREAK = /\r\n|[\r\n\u2028\u2029]/;
 
+let graphemeSegmenter;
+
+function countCharacters(text) {
+  if (typeof globalThis.Intl?.Segmenter !== 'function') return Array.from(text).length;
+  graphemeSegmenter ??= new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+  // Count as we go instead of storing a segment object for every character.
+  const segments = graphemeSegmenter.segment(text)[Symbol.iterator]();
+  let count = 0;
+  while (!segments.next().done) count++;
+  return count;
+}
+
 export function getTextStatistics(text = '') {
-  const characters = Array.from(text).length;
+  const characters = countCharacters(text);
   const bytes = new TextEncoder().encode(text).byteLength;
   const trimmed = text.trim();
   const words = trimmed ? trimmed.split(/\s+/).length : 0;
