@@ -157,3 +157,12 @@
   white-space: nowrap;
   border: 0;
 }
+
+.heightInput {
+  width: 8rem;
+  padding: 0.25rem 0.5rem;
+  color: var(--text-primary);
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
