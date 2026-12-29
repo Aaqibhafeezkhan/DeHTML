@@ -8,6 +8,136 @@ function escapeAttribute(value) {
   return String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 }
 
+const RAW_TEXT_ELEMENTS = new Set([
+  "script", "style", "title", "textarea", "xmp", "iframe", "noembed", "noframes", "plaintext", "noscript",
+]);
+
+const HEAD_BEFORE_CONTENT_ELEMENTS = new Set([
+  "html", "head", "base", "basefont", "bgsound", "link", "meta", "noframes", "noscript", "script", "style", "title",
+]);
+
+function hasTagNameDelimiter(character) {
+  return character === undefined || character === ">" || character === "/" || /[\t\n\f\r ]/.test(character);
+}
+
+function findTagEnd(html, start) {
+  let quote = null;
+  for (let index = start; index < html.length; index += 1) {
+    const character = html[index];
+    if (quote) {
+      if (character === quote) quote = null;
+    } else if (character === '"' || character === "'") {
+      quote = character;
+    } else if (character === ">") {
+      return index + 1;
+    }
+  }
+  return html.length;
+}
+
+function findRawTextEnd(html, start, tag) {
+  if (tag === "plaintext") return html.length;
+  const closeTag = new RegExp("</" + tag + "(?=[\t\n\f\r />])", "ig");
+  closeTag.lastIndex = start;
+  const match = closeTag.exec(html);
+  return match ? findTagEnd(html, match.index) : html.length;
+}
+
+/**
+ * Locate a document head without treating head-like tokens inside inert
+ * template content, SVG foreign content, or the body as the real head.
+ * If the source is malformed or ambiguous, callers insert a head before body
+ * parsing begins instead of trusting a lexical match.
+ */
+function findDocumentParts(html) {
+  const parts = { headEnd: -1, htmlEnd: -1, doctypeEnd: -1 };
+  let templateDepth = 0;
+  let svgDepth = 0;
+  let bodySeen = false;
+  let headSearchBlocked = false;
+
+  for (let index = 0; index < html.length;) {
+    const start = html.indexOf("<", index);
+    if (start === -1) break;
+
+    if (html.startsWith("<!--", start)) {
+      const end = html.indexOf("-->", start + 4);
+      index = end === -1 ? html.length : end + 3;
+      continue;
+    }
+
+    if (html[start + 1] === "!") {
+      const end = findTagEnd(html, start + 2);
+      if (parts.doctypeEnd === -1
+        && html.slice(start, start + 9).toLowerCase() === "<!doctype"
+        && hasTagNameDelimiter(html[start + 9])) {
+        parts.doctypeEnd = end;
+      }
+      index = end;
+      continue;
+    }
+
+    if (html[start + 1] === "?") {
+      index = findTagEnd(html, start + 2);
+      continue;
+    }
+
+    if (html[start + 1] === "/") {
+      const closeMatch = /^\/\s*([a-z][^\t\n\f\r />]*)/i.exec(html.slice(start + 1));
+      const closeName = closeMatch?.[1].toLowerCase();
+      index = findTagEnd(html, start + 2);
+      if (closeName === "template" && templateDepth > 0) templateDepth -= 1;
+      if (closeName === "svg" && svgDepth > 0) svgDepth -= 1;
+      continue;
+    }
+
+    const match = /^[a-z][^\t\n\f\r />]*/i.exec(html.slice(start + 1));
+    if (!match) {
+      index = start + 1;
+      continue;
+    }
+
+    const name = match[0].toLowerCase();
+    const end = findTagEnd(html, start + 1 + match[0].length);
+
+    if (name === "template") {
+      headSearchBlocked = true;
+      templateDepth += 1;
+      index = end;
+      continue;
+    }
+
+    if (name === "svg") {
+      headSearchBlocked = true;
+      svgDepth += 1;
+      index = end;
+      continue;
+    }
+
+    if (name === "body" && templateDepth === 0 && svgDepth === 0) {
+      bodySeen = true;
+      headSearchBlocked = true;
+    }
+
+    if (name === "head" && templateDepth === 0 && svgDepth === 0 && !bodySeen && !headSearchBlocked) {
+      parts.headEnd = end;
+      break;
+    }
+
+    if (name === "html" && parts.htmlEnd === -1 && templateDepth === 0 && svgDepth === 0 && !bodySeen && !headSearchBlocked) {
+      parts.htmlEnd = end;
+    }
+
+    if (templateDepth === 0 && svgDepth === 0 && !bodySeen && !HEAD_BEFORE_CONTENT_ELEMENTS.has(name)) {
+      headSearchBlocked = true;
+    }
+
+    index = RAW_TEXT_ELEMENTS.has(name) ? findRawTextEnd(html, end, name) : end;
+  }
+
+  return parts;
+}
+
 export function createPreviewToken() {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
@@ -36,11 +166,15 @@ export function buildPreviewDocument(source, scriptsEnabled, token) {
     + '<meta name="dehtml-preview-id" content="' + escapeAttribute(token) + '">'
     + '<script>' + REPORTER_SCRIPT + '</script>';
   const html = String(source ?? "");
-  if (/<head\b[^>]*>/i.test(html)) {
-    return html.replace(/<head\b[^>]*>/i, match => match + head);
+  const { headEnd, htmlEnd, doctypeEnd } = findDocumentParts(html);
+  if (headEnd !== -1) {
+    return html.slice(0, headEnd) + head + html.slice(headEnd);
   }
-  if (/<html\b[^>]*>/i.test(html)) {
-    return html.replace(/<html\b[^>]*>/i, match => match + "<head>" + head + "</head>");
+  if (htmlEnd !== -1) {
+    return html.slice(0, htmlEnd) + "<head>" + head + "</head>" + html.slice(htmlEnd);
+  }
+  if (doctypeEnd !== -1) {
+    return html.slice(0, doctypeEnd) + "<head>" + head + "</head>" + html.slice(doctypeEnd);
   }
   return "<!doctype html><html><head>" + head + "</head><body>" + html + "</body></html>";
 }
