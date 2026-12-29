@@ -41,14 +41,16 @@ describe('shared components', () => {
   })
 
   it.each([
-    ['emoji and combining marks', '😀e\u0301', 3, 1, 1, 7],
+    ['emoji and combining marks', '😀e\u0301', 2, 1, 1, 7],
+    ['regional indicator flag', '🇨🇦', 1, 1, 1, 8],
+    ['joined emoji', '👩‍💻', 1, 1, 1, 11],
     ['spaces only', '   ', 3, 0, 1, 3],
     ['LF only', '\n\n', 2, 0, 3, 2],
-    ['CRLF only', '\r\n\r\n', 4, 0, 3, 4],
+    ['CRLF only', '\r\n\r\n', 2, 0, 3, 4],
     ['bare CR only', '\r\r', 2, 0, 3, 2],
     ['Unicode line separator', 'A\u2028B', 3, 2, 2, 5],
     ['Unicode paragraph separator', 'A\u2029B', 3, 2, 2, 5],
-    ['mixed separators with a trailing break', 'A\r\nB\rC\nD\u2028E\u2029F\u2028', 13, 6, 7, 19],
+    ['mixed separators with a trailing break', 'A\r\nB\rC\nD\u2028E\u2029F\u2028', 12, 6, 7, 19],
     ['ordinary multiline text', 'Hello world\nfrom DeHTML', 23, 4, 2, 23],
   ])('shows and copies matching statistics for %s', async (_, text, characters, words, lines, bytes) => {
     const writeText = vi.fn().mockResolvedValue(undefined)
@@ -75,7 +77,18 @@ describe('shared components', () => {
     expect(formatStatsSummary('')).toBe('Characters: 0\nWords: 0\nLines: 0\nUTF-8 bytes: 0')
   })
 
-  it('counts Unicode code points for supplementary-plane emoji in StatsPanel and summary', () => {
+  it('counts code points when Intl.Segmenter is unavailable', () => {
+    vi.stubGlobal('Intl', {})
+    try {
+      const text = 'A😀e\u0301\n🇨🇦👩‍💻'
+      expect(getTextStatistics(text)).toEqual({ characters: 10, words: 2, lines: 2, bytes: 28 })
+      expect(formatStatsSummary(text)).toBe('Characters: 10\nWords: 2\nLines: 2\nUTF-8 bytes: 28')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('counts supplementary-plane emoji in StatsPanel and summary', () => {
     const { rerender } = render(<ToastProvider><StatsPanel text="abc" /></ToastProvider>)
     expect(screen.getByText('Characters').previousElementSibling.textContent).toBe('3')
     expect(formatStatsSummary('abc')).toBe('Characters: 3\nWords: 1\nLines: 1\nUTF-8 bytes: 3')
