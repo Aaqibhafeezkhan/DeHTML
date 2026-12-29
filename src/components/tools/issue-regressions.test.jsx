@@ -67,14 +67,26 @@ describe('issue regression helpers', () => {
     }
   });
 
-  it('also releases the URL if clicking throws', () => {
+  it.each(['Blob', 'createObjectURL', 'createElement', 'click'])('reports failure and cleans up if %s throws', step => {
     vi.useFakeTimers();
     try {
-      const documentRef = { createElement: () => ({ click() { throw new Error('blocked'); } }) };
-      const urlApi = { createObjectURL: () => 'blob:blocked', revokeObjectURL: vi.fn() };
-      expect(() => downloadTextFile('data', 'output.txt', { documentRef, urlApi })).toThrow('blocked');
+      function fail() { throw new Error(step); }
+      const BlobClass = step === 'Blob' ? fail : Blob;
+      const link = { click: step === 'click' ? fail : vi.fn() };
+      const documentRef = { createElement: step === 'createElement' ? fail : () => link };
+      const urlApi = {
+        createObjectURL: step === 'createObjectURL' ? fail : () => 'blob:blocked',
+        revokeObjectURL: vi.fn(),
+      };
+
+      expect(downloadTextFile('data', 'output.txt', { documentRef, urlApi, BlobClass })).toBe(false);
+      expect(urlApi.revokeObjectURL).not.toHaveBeenCalled();
       vi.runAllTimers();
-      expect(urlApi.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:blocked');
+      if (step === 'Blob' || step === 'createObjectURL') {
+        expect(urlApi.revokeObjectURL).not.toHaveBeenCalled();
+      } else {
+        expect(urlApi.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:blocked');
+      }
     } finally {
       vi.useRealTimers();
     }
