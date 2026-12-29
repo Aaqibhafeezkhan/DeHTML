@@ -397,4 +397,32 @@ describe('PreviewerTool', () => {
     expect(screen.getByRole('checkbox', { name: /Enable script execution/ })).toBeChecked();
   });
 
+
+  describe('preview height', () => {
+    const input = () => screen.getByRole('spinbutton', { name: 'Preview height (px)' })
+    const frame = () => screen.getByTitle('Preview')
+
+    it('starts at the default height', () => {
+      renderWithToast(<PreviewerTool />)
+      expect(input()).toHaveValue(300)
+      expect(frame()).toHaveStyle({ height: '300px' })
+    })
+
+    it.each([['50', 150], ['5000', 1200]])('limits %s to %i on blur', (typed, expected) => {
+      renderWithToast(<PreviewerTool />)
+      fireEvent.change(input(), { target: { value: typed } })
+      fireEvent.blur(input())
+      expect(input()).toHaveValue(expected)
+      expect(frame()).toHaveStyle({ height: expected + 'px' })
+    })
+
+    it('applies a changed value and Enter without changing the source', () => {
+      renderWithToast(<PreviewerTool />)
+      const source = frame().getAttribute('srcdoc')
+      fireEvent.change(input(), { target: { value: '500' } })
+      fireEvent.keyDown(input(), { key: 'Enter' })
+      expect(frame()).toHaveStyle({ height: '500px' })
+      expect(frame().getAttribute('srcdoc')).toBe(source)
+    })
+  })
 })

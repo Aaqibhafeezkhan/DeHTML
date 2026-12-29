@@ -11,6 +11,9 @@ const EMPTY_PREVIEW = '<!doctype html><html lang="en"><body><p>Enter HTML to see
 const DEMO = '<h1>Hello Previewer!</h1>\n<style>\n  h1 { color: #ec4899; }\n</style>';
 const MAX_DIAGNOSTICS = 50;
 const ANNOUNCEMENT_DELAY_MS = 500;
+const DEFAULT_PREVIEW_HEIGHT = 300;
+const MIN_PREVIEW_HEIGHT = 150;
+const MAX_PREVIEW_HEIGHT = 1200;
 
 export default function PreviewerTool() {
   const [code, setCode] = useState('');
@@ -18,6 +21,8 @@ export default function PreviewerTool() {
   const [autoPreview, setAutoPreview] = useState(true);
   const [scriptsEnabled, setScriptsEnabled] = useState(false);
   const [viewportWidth, setViewportWidth] = useState('1440');
+  const [viewportHeight, setViewportHeight] = useState(DEFAULT_PREVIEW_HEIGHT);
+  const [heightInput, setHeightInput] = useState(String(DEFAULT_PREVIEW_HEIGHT));
   const [previewToken, setPreviewToken] = useState(createPreviewToken);
   const [diagnostics, setDiagnostics] = useState([]);
   const [diagnosticStatus, setDiagnosticStatus] = useState('');
@@ -94,6 +99,21 @@ export default function PreviewerTool() {
     resetDiagnostics();
   };
 
+  const handleHeightChange = event => {
+    const { value } = event.target;
+    setHeightInput(value);
+    const height = Number(value);
+    if (height >= MIN_PREVIEW_HEIGHT && height <= MAX_PREVIEW_HEIGHT) setViewportHeight(height);
+  };
+
+  const commitHeight = () => {
+    const height = heightInput === ''
+      ? viewportHeight
+      : Math.min(MAX_PREVIEW_HEIGHT, Math.max(MIN_PREVIEW_HEIGHT, Math.round(Number(heightInput))));
+    setViewportHeight(height);
+    setHeightInput(String(height));
+  };
+
   const handleDownload = () => {
     if (downloadTextFile(code, 'preview.html')) addToast('HTML downloaded.', 'success');
     else addToast('Enter HTML before downloading.', 'warning');
@@ -133,6 +153,19 @@ export default function PreviewerTool() {
             <option value="1440">Desktop (1440px)</option>
           </select>
           <p id="previewer-viewport-help">Scroll horizontally to view the full preview when it is wider than this panel.</p>
+          <label htmlFor="previewer-height">Preview height (px)</label>
+          <input
+            id="previewer-height"
+            className={previewStyles.heightInput}
+            type="number"
+            min={MIN_PREVIEW_HEIGHT}
+            max={MAX_PREVIEW_HEIGHT}
+            step={10}
+            value={heightInput}
+            onChange={handleHeightChange}
+            onBlur={commitHeight}
+            onKeyDown={event => { if (event.key === 'Enter') commitHeight(); }}
+          />
           <label htmlFor="previewer-auto-update">
             <input
               id="previewer-auto-update"
@@ -173,7 +206,7 @@ export default function PreviewerTool() {
               key={scriptsEnabled ? 'scripts-enabled' : 'scripts-disabled'}
               ref={previewFrameRef}
               className={previewStyles.frame}
-              style={{ width: `${viewportWidth}px` }}
+              style={{ width: `${viewportWidth}px`, height: `${viewportHeight}px` }}
               srcDoc={previewDocument}
               title="Preview"
               sandbox="allow-scripts"
