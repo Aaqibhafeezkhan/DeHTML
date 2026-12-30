@@ -774,4 +774,42 @@ describe('FormatterTool', () => {
       .toBe('<div><ruby>漢<rb>字</rb><rt>kan</rt></ruby></div>\n<p>after</p>')
   })
 
+  it('formats XML while preserving declarations, processing instructions, namespaces, case and self-closing elements', () => {
+    renderTool()
+    fireEvent.click(screen.getByRole('radio', { name: 'XML' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Tabs' }))
+    fireEvent.change(screen.getByLabelText('Input XML:'), {
+      target: { value: '<?xml version="1.0"?><Svg xmlns="http://www.w3.org/2000/svg"><LinearGradient><Stop offset="0"/></LinearGradient><?app keep?><!--keep--></Svg>' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Format XML' }))
+    expect(screen.getByLabelText('Formatted XML:')).toHaveValue([
+      '<?xml version="1.0"?>',
+      '<Svg xmlns="http://www.w3.org/2000/svg">',
+      '\t<LinearGradient>',
+      '\t\t<Stop offset="0"/>',
+      '\t</LinearGradient>',
+      '\t<?app keep?>',
+      '\t<!--keep-->',
+      '</Svg>',
+    ].join('\n'))
+  })
+
+  it('reports malformed XML and keeps the source available for correction', () => {
+    renderTool()
+    fireEvent.click(screen.getByRole('radio', { name: 'XML' }))
+    const input = screen.getByLabelText('Input XML:')
+    const output = screen.getByLabelText('Formatted XML:')
+    fireEvent.change(input, { target: { value: '<Svg><Path></Svg>' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format XML' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Invalid XML:')
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(input).toHaveValue('<Svg><Path></Svg>')
+    expect(output).toHaveValue('')
+    fireEvent.change(input, { target: { value: '<Svg><Path/></Svg>' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format XML' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(output).toHaveValue('<Svg>\n  <Path/>\n</Svg>')
+  })
+
+
 })
