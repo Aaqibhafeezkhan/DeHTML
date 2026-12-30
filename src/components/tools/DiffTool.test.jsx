@@ -10,6 +10,27 @@ vi.mock('../../utils/downloadText', () => ({ downloadTextFile: vi.fn(() => true)
 
 describe('DiffTool', () => {
   const renderTool = () => render(<ToastProvider><DiffTool /><ToastContainer /></ToastProvider>)
+  it('announces counts only for a current comparison', () => {
+    renderTool()
+    const status = screen.getByRole('status', { name: 'Comparison summary' })
+    const compare = () => fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
+    const change = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+    expect(status).toHaveAttribute('aria-live', 'polite')
+    expect(status.textContent).toBe('')
+    compare()
+    expect(status).toHaveTextContent('No changes. Added: 0, removed: 0, unchanged: 0.')
+    change('Original Text:', 'before')
+    expect(status.textContent).toBe('')
+    change('Modified Text:', 'after')
+    compare()
+    expect(status).toHaveTextContent('Added: 1, removed: 1, unchanged: 0.')
+    change('Original Text:', 'after')
+    compare()
+    expect(status).toHaveTextContent('No changes. Added: 0, removed: 0, unchanged: 1.')
+    fireEvent.click(screen.getByLabelText(/ignore whitespace/i))
+    expect(status.textContent).toBe('')
+  })
+
   it('toggles word marks on the existing result without changing either export', () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal('navigator', { clipboard: { writeText } })
@@ -75,7 +96,8 @@ describe('DiffTool', () => {
     renderTool()
     fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
     const inlineStatus = screen.getByText('No differences found.', { selector: 'p' })
-    expect(inlineStatus).toHaveAttribute('role', 'status')
+    expect(inlineStatus).toBeVisible()
+    expect(screen.getByRole('status', { name: 'Comparison summary' })).toHaveTextContent('No changes.')
   })
 
   it('shows equal, removed and added lines', () => {
