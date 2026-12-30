@@ -13,6 +13,20 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 describe('EncoderTool', () => {
+  it('exposes exactly one pressed mode before and after each switch', () => {
+    renderTool()
+    const modes = ['Encode HTML Entities', 'Decode HTML Entities', 'Encode URL Component', 'Decode URL Component']
+      .map(name => screen.getByRole('button', { name }))
+    const check = active => {
+      for (const button of modes) expect(button).toHaveAttribute('aria-pressed', String(button === active))
+    }
+    check(modes[0])
+    for (const active of [...modes.slice(1), modes[0]]) {
+      fireEvent.click(active)
+      check(active)
+    }
+  })
+
   it('encodes entities', async () => {
     renderTool()
     fireEvent.change(screen.getByPlaceholderText('Paste your text to encode here...'), { target: { value: '<div>A & B</div>' } })

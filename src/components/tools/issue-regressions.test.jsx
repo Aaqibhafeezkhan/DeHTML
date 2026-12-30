@@ -125,7 +125,8 @@ describe('accessible tool interactions', () => {
     renderWithToast(<DiffTool />);
     fireEvent.click(screen.getByRole('button',{name:'Compare Texts'}));
     const inlineStatus = screen.getByText('No differences found.', { selector: 'p' });
-    expect(inlineStatus).toHaveAttribute('role', 'status');
+    expect(inlineStatus).toBeVisible()
+    expect(screen.getByRole('status', { name: 'Comparison summary' })).toHaveTextContent('No changes.');
   });
 });
 

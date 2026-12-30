@@ -15,6 +15,13 @@ function getGutterWidth(lines) {
   return `${Math.max(4, String(largest).length)}ch`;
 }
 
+function comparisonSummary(lines) {
+  if (lines === null) return '';
+  const { added, removed, equal } = countDiffLines(lines);
+  const outcome = added || removed ? 'Comparison complete.' : 'No changes.';
+  return outcome + ' Added: ' + added + ', removed: ' + removed + ', unchanged: ' + equal + '.';
+}
+
 function DiffCounts({ lines }) {
   const { added, removed, equal } = countDiffLines(lines);
   return <p style={{ marginBottom: '1rem' }}>Added: {added} | Removed: {removed} | Unchanged: {equal}</p>;
@@ -56,6 +63,7 @@ const DiffTool = () => {
   const [ignoreWhitespace, setIgnoreWhitespace] = useState(false);
   const [ignoreBlankLines, setIgnoreBlankLines] = useState(false);
   const [highlightWords, setHighlightWords] = useState(false);
+  const [comparison, setComparison] = useState(0);
   const [diffResult, setDiffResult] = useState(null);
   const [unifiedDiff, setUnifiedDiff] = useState(null);
   const [summary, setSummary] = useState('');
@@ -68,6 +76,7 @@ const DiffTool = () => {
 
   const computeDiff = () => {
     const result = computeTextDiff(text1, text2, ignoreWhitespace, ignoreBlankLines);
+    setComparison(previous => previous + 1);
     setDiffResult(result);
     // The patch always describes the exact inputs so it applies to the original file.
     setUnifiedDiff(buildUnifiedDiff(text1, text2));
@@ -145,12 +154,14 @@ const DiffTool = () => {
         <button onClick={handleCopyUnified} disabled={!unifiedDiff} className={styles.btnSecondary}>Copy Unified Diff</button>
         <button onClick={handleDownloadUnified} disabled={!unifiedDiff} className={styles.btnSecondary}>Download Unified Diff</button>
       </div>
-      <div role="status" aria-live="polite" className={styles.diffSummary}>{summary}</div>
+      <div role="status" aria-label="Comparison summary" aria-live="polite" aria-atomic="true" className={styles.srOnly}>
+        <span key={comparison}>{comparisonSummary(diffResult)}</span>
+      </div>
       {diffResult !== null && (
         <div className={styles.resultArea} role="region" aria-labelledby="diff-output-heading">
           <h3 id="diff-output-heading" className={styles.label} style={{ marginBottom: '1rem' }}>Difference Output:</h3>
           <DiffCounts lines={diffResult} />
-          {diffResult.length === 0 ? <p role="status">No differences found.</p> : (
+          {diffResult.length === 0 ? <p>No differences found.</p> : (
             <div style={{ '--diff-gutter-width': getGutterWidth(diffResult) }}>
               <div className={`${styles.diffLine} ${styles.diffEqual}`} aria-hidden="true">
                 <span className={styles.diffGutter} title="Original line number">Orig</span>
