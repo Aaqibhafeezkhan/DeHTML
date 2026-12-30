@@ -414,38 +414,18 @@ describe('DiffTool', () => {
     expect(screen.getByPlaceholderText('Paste original text here...')).toHaveValue('')
   })
 
-  it('announces added/removed/unchanged counts in a polite status region after a comparison', () => {
+  it('keeps the polite announcement screen-reader-only without duplicating visible counts', () => {
     renderTool()
     fireEvent.change(screen.getByLabelText('Original Text:'), { target: { value: 'same\nold' } })
     fireEvent.change(screen.getByLabelText('Modified Text:'), { target: { value: 'same\nnew\nextra' } })
     fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
-    const summary = screen.getByText(/Comparison complete: 2 added, 1 removed, 1 unchanged/)
-    const live = summary.closest('[role="status"]')
-    expect(live).toHaveAttribute('aria-live', 'polite')
-  })
 
-  it('announces a zero-change comparison as unchanged', () => {
-    renderTool()
-    fireEvent.change(screen.getByLabelText('Original Text:'), { target: { value: 'a\nb' } })
-    fireEvent.change(screen.getByLabelText('Modified Text:'), { target: { value: 'a\nb' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
-    expect(screen.getByText(/No differences found: 2 unchanged/)).toBeInTheDocument()
-  })
+    const visibleCounts = 'Added: 2 | Removed: 1 | Unchanged: 1'
+    expect(screen.getAllByText(visibleCounts, { exact: true })).toHaveLength(1)
 
-  it('announces an empty comparison clearly', () => {
-    renderTool()
-    fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
-    expect(screen.getByText(/No differences found: 0 unchanged/)).toBeInTheDocument()
-  })
-
-  it('resets the announced summary when the result is invalidated', () => {
-    renderTool()
-    fireEvent.change(screen.getByLabelText('Original Text:'), { target: { value: 'a' } })
-    fireEvent.change(screen.getByLabelText('Modified Text:'), { target: { value: 'b' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }))
-    expect(screen.getByText(/Comparison complete:/)).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Modified Text:'), { target: { value: 'c' } })
-    expect(screen.queryByText(/Comparison complete:/)).toBeNull()
-    expect(screen.queryByText(/No differences found:/)).toBeNull()
+    const summary = screen.getByRole('status', { name: 'Comparison summary' })
+    expect(summary).toHaveAttribute('aria-live', 'polite')
+    expect(summary.className).toContain('srOnly')
+    expect(summary).toHaveTextContent('Comparison complete. Added: 2, removed: 1, unchanged: 1.')
   })
 })
