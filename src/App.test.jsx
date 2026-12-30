@@ -38,6 +38,9 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Previewer' }))
     expect(screen.getByTitle('Preview')).toBeInTheDocument()
 
+    fireEvent.click(screen.getByRole('tab', { name: 'Table to CSV' }))
+    expect(screen.getByRole('button', { name: 'Convert to CSV' })).toBeInTheDocument()
+
     fireEvent.click(screen.getByRole('tab', { name: 'Strip Tags' }))
     expect(screen.getByText('Strip HTML Tags')).toBeInTheDocument()
   })
