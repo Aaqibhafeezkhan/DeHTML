@@ -150,6 +150,15 @@
   box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);
 }
 
+.diffSummary {
+  margin-top: 0.75rem;
+  min-height: 1.5em;
+}
+
+.diffSummary:empty {
+  display: none;
+}
+
 .diffLine {
   display: flex;
   align-items: baseline;
