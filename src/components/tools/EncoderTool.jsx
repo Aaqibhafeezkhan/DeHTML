@@ -92,10 +92,10 @@ const EncoderTool = () => {
   return (
     <div className={styles.container}>
       <div className={styles.actions} style={{ marginBottom: '0.5rem' }}>
-        <button onClick={() => changeMode('encode')} className={mode === 'encode' ? styles.btnPrimary : styles.btnSecondary}>Encode HTML Entities</button>
-        <button onClick={() => changeMode('decode')} className={mode === 'decode' ? styles.btnPrimary : styles.btnSecondary}>Decode HTML Entities</button>
-        <button onClick={() => changeMode('url-encode')} className={mode === 'url-encode' ? styles.btnPrimary : styles.btnSecondary}>Encode URL Component</button>
-        <button onClick={() => changeMode('url-decode')} className={mode === 'url-decode' ? styles.btnPrimary : styles.btnSecondary}>Decode URL Component</button>
+        <button onClick={() => changeMode('encode')} aria-pressed={mode === 'encode'} className={mode === 'encode' ? styles.btnPrimary : styles.btnSecondary}>Encode HTML Entities</button>
+        <button onClick={() => changeMode('decode')} aria-pressed={mode === 'decode'} className={mode === 'decode' ? styles.btnPrimary : styles.btnSecondary}>Decode HTML Entities</button>
+        <button onClick={() => changeMode('url-encode')} aria-pressed={mode === 'url-encode'} className={mode === 'url-encode' ? styles.btnPrimary : styles.btnSecondary}>Encode URL Component</button>
+        <button onClick={() => changeMode('url-decode')} aria-pressed={mode === 'url-decode'} className={mode === 'url-decode' ? styles.btnPrimary : styles.btnSecondary}>Decode URL Component</button>
       </div>
       <div className={styles.editorGrid}>
         <div className={styles.inputGroup}>
