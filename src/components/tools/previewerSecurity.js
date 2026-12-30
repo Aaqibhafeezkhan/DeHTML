@@ -32,7 +32,7 @@ function findTagEnd(html, start) {
       return index + 1;
     }
   }
-  return html.length;
+  return -1;
 }
 
 function findRawTextEnd(html, start, tag) {
@@ -40,7 +40,9 @@ function findRawTextEnd(html, start, tag) {
   const closeTag = new RegExp("</" + tag + "(?=[\t\n\f\r />])", "ig");
   closeTag.lastIndex = start;
   const match = closeTag.exec(html);
-  return match ? findTagEnd(html, match.index) : html.length;
+  if (!match) return html.length;
+  const end = findTagEnd(html, match.index);
+  return end === -1 ? html.length : end;
 }
 
 /**
@@ -68,6 +70,7 @@ function findDocumentParts(html) {
 
     if (html[start + 1] === "!") {
       const end = findTagEnd(html, start + 2);
+      if (end === -1) break;
       if (parts.doctypeEnd === -1
         && html.slice(start, start + 9).toLowerCase() === "<!doctype"
         && hasTagNameDelimiter(html[start + 9])) {
@@ -78,14 +81,18 @@ function findDocumentParts(html) {
     }
 
     if (html[start + 1] === "?") {
-      index = findTagEnd(html, start + 2);
+      const end = findTagEnd(html, start + 2);
+      if (end === -1) break;
+      index = end;
       continue;
     }
 
     if (html[start + 1] === "/") {
       const closeMatch = /^\/\s*([a-z][^\t\n\f\r />]*)/i.exec(html.slice(start + 1));
       const closeName = closeMatch?.[1].toLowerCase();
-      index = findTagEnd(html, start + 2);
+      const end = findTagEnd(html, start + 2);
+      if (end === -1) break;
+      index = end;
       if (closeName === "template" && templateDepth > 0) templateDepth -= 1;
       if (closeName === "svg" && svgDepth > 0) svgDepth -= 1;
       continue;
@@ -99,6 +106,7 @@ function findDocumentParts(html) {
 
     const name = match[0].toLowerCase();
     const end = findTagEnd(html, start + 1 + match[0].length);
+    if (end === -1) break;
 
     if (name === "template") {
       headSearchBlocked = true;
