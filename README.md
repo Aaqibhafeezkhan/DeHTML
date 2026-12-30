@@ -231,7 +231,7 @@ npm run lint
 
 DeHTML is configured for GitHub Pages. The Vite base path is set to `/DeHTML/` in `vite.config.js`.
 
-The GitHub Actions workflow in `.github/workflows/deploy.yml` builds the application and deploys the `dist/` directory to GitHub Pages when changes are pushed to `main`. It can also be started manually from the Actions tab.
+The GitHub Actions workflow in `.github/workflows/deploy.yml` is manual-only. To publish the current `main` branch, open **Actions → Deploy to GitHub Pages → Run workflow** and start it. The single job installs the locked dependencies, builds the `dist/` site once, and deploys that artifact to GitHub Pages. Pushes, pull requests, schedules, and releases do not start a deployment. After the run succeeds, verify the published site at the configured GitHub Pages URL.
 
 ## Contributing
 
