@@ -425,4 +425,68 @@ describe('PreviewerTool', () => {
       expect(frame().getAttribute('srcdoc')).toBe(source)
     })
   })
+
+  describe('local HTML import', () => {
+    it('imports a local HTML file into the editor without enabling scripts', async () => {
+      renderWithToast(<PreviewerTool />)
+      const file = new File(['<h1>Imported locally</h1>'], 'page.html', { type: 'text/html' })
+      Object.defineProperty(file, 'text', { value: vi.fn().mockResolvedValue('<h1>Imported locally</h1>') })
+      await act(async () => {
+        fireEvent.change(screen.getByLabelText('Import HTML file'), { target: { files: [file] } })
+      })
+      expect(file.text).toHaveBeenCalledOnce()
+      expect(screen.getByRole('textbox')).toHaveValue('<h1>Imported locally</h1>')
+      expect(screen.getByRole('checkbox', { name: /Enable script execution/ })).not.toBeChecked()
+      advance(DELAY)
+      expect(screen.getByTitle('Preview').getAttribute('srcdoc')).toContain('<h1>Imported locally</h1>')
+    })
+
+    it('treats an empty file selection as cancellation', () => {
+      renderWithToast(<PreviewerTool />)
+      const editor = screen.getByRole('textbox')
+      fireEvent.change(editor, { target: { value: '<p>Keep this</p>' } })
+      fireEvent.change(screen.getByLabelText('Import HTML file'), { target: { files: [] } })
+      expect(editor).toHaveValue('<p>Keep this</p>')
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('rejects oversized files before reading and keeps the current editor content', () => {
+      renderWithToast(<PreviewerTool />)
+      const editor = screen.getByRole('textbox')
+      fireEvent.change(editor, { target: { value: '<p>Keep this</p>' } })
+      const file = new File(['x'.repeat(500001)], 'large.html', { type: 'text/html' })
+      Object.defineProperty(file, 'text', { value: vi.fn() })
+      fireEvent.change(screen.getByLabelText('Import HTML file'), { target: { files: [file] } })
+      expect(file.text).not.toHaveBeenCalled()
+      expect(editor).toHaveValue('<p>Keep this</p>')
+      expect(screen.getByText('HTML file is too large to preview (maximum 500,000 bytes).')).toBeInTheDocument()
+    })
+
+    it('reports read failures without replacing the current editor content', async () => {
+      renderWithToast(<PreviewerTool />)
+      const editor = screen.getByRole('textbox')
+      fireEvent.change(editor, { target: { value: '<p>Keep this</p>' } })
+      const file = new File([''], 'unreadable.htm', { type: 'text/html' })
+      Object.defineProperty(file, 'text', { value: vi.fn().mockRejectedValue(new Error('read failed')) })
+      await act(async () => {
+        fireEvent.change(screen.getByLabelText('Import HTML file'), { target: { files: [file] } })
+      })
+      expect(editor).toHaveValue('<p>Keep this</p>')
+      expect(screen.getByText('Failed to read the HTML file.')).toBeInTheDocument()
+    })
+
+    it('does not overwrite a newer edit when a file read finishes later', async () => {
+      renderWithToast(<PreviewerTool />)
+      let finish
+      const file = new File([''], 'slow.html', { type: 'text/html' })
+      Object.defineProperty(file, 'text', {
+        value: () => new Promise(resolve => { finish = resolve }),
+      })
+      fireEvent.change(screen.getByLabelText('Import HTML file'), { target: { files: [file] } })
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: '<p>Newer edit</p>' } })
+      await act(async () => { finish('<p>Late import</p>') })
+      expect(screen.getByRole('textbox')).toHaveValue('<p>Newer edit</p>')
+    })
+  })
+
 })

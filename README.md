@@ -151,6 +151,8 @@ In CSS mode, the minifier compacts formatting outside quoted values and leaves t
 
 ### Preview HTML, CSS, and JavaScript
 
+Use **Import HTML file** to load a local `.html` or `.htm` file into the Previewer. Files larger than 500,000 bytes are rejected before reading; read failures leave the current editor content unchanged. Importing never enables script execution.
+
 The Previewer updates an iframe shortly after you stop editing the input. Clear **Update preview automatically** to pause updates, then select **Render Preview** to apply the current source. Pausing never changes the editor contents. Use the **Preview width** selector to choose Mobile (375px), Tablet (768px), or Desktop (1440px, the default). Narrower screens can scroll horizontally inside the keyboard-focusable preview region; the iframe height remains 300px. Blocked resources, script errors, and `console.error()` and `console.warn()` calls are listed below the preview; console text is cut after 500 characters, and at most 100 console calls per render are listed. For example, you can paste markup with a style block and a script:
 
 ```html
@@ -165,7 +167,7 @@ The Previewer updates an iframe shortly after you stop editing the input. Clear 
 
 ## Important behavior and limitations
 
-- **Input:** The tools work with text pasted into their editors. The current application does not provide file upload or import workflows.
+- **Input:** Most tools work with text pasted into their editors. Strip Tags and Previewer also support local `.html` and `.htm` imports in the browser; remote URL import is not provided.
 - **HTML parsing:** Strip Tags and Encode / Decode use the browser's DOM APIs. Their output follows browser parsing and text extraction behavior; they are not HTML validators.
 - **Formatting:** The Formatter uses lightweight tag-based indentation for HTML. End tags left out after `<li>`, `<dt>`, `<dd>`, and `<p>` are taken into account and are not added to the output. It does not implement the full HTML parsing specification, so complex or malformed markup may not be formatted as expected.
 - **Diffing:** The Diff Viewer aligns matching lines around edits. For very large changed sections it uses a faster look-ahead that can show extra changes. It does not interpret syntax or mark moves separately.

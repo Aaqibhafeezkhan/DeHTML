@@ -28,9 +28,12 @@ export default function PreviewerTool() {
   const [diagnosticStatus, setDiagnosticStatus] = useState('');
   const [announcement, setAnnouncement] = useState('');
   const previewFrameRef = useRef(null);
+  const importRef = useRef(0);
   const nextDiagnosticId = useRef(0);
   const unannounced = useRef({ count: 0, timer: undefined });
   const { addToast } = useToast();
+
+  useEffect(() => () => { importRef.current += 1; }, []);
 
   useEffect(() => {
     if (!autoPreview) return undefined;
@@ -83,8 +86,39 @@ export default function PreviewerTool() {
   const previewDocument = buildPreviewDocument(renderedCode || EMPTY_PREVIEW, scriptsEnabled, previewToken);
 
   const handleCodeChange = event => {
+    importRef.current += 1;
     setCode(event.target.value);
     resetDiagnostics();
+  };
+
+  const handleImport = async event => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    const request = ++importRef.current;
+    if (!/\.(?:html|htm)$/i.test(file.name)) {
+      addToast('Choose an .html or .htm file.', 'error');
+      return;
+    }
+    if (file.size > MAX_PREVIEW_SIZE) {
+      addToast('HTML file is too large to preview (maximum 500,000 bytes).', 'error');
+      return;
+    }
+
+    try {
+      const html = await file.text();
+      if (request !== importRef.current) return;
+      if (html.length > MAX_PREVIEW_SIZE) {
+        addToast('HTML file is too large to preview (maximum 500,000 characters).', 'error');
+        return;
+      }
+      setCode(html);
+      resetDiagnostics();
+      addToast('HTML file imported.', 'success');
+    } catch {
+      if (request === importRef.current) addToast('Failed to read the HTML file.', 'error');
+    }
   };
 
   const renderNow = () => {
@@ -140,6 +174,9 @@ export default function PreviewerTool() {
       <div className={`${styles.editorGrid} ${previewStyles.editorGrid}`}>
         <div className={styles.inputGroup}>
           <label className={styles.label} htmlFor="previewer-code">HTML / CSS / JS Code</label>
+          <label className={styles.label} htmlFor="previewer-file">Import HTML file</label>
+          <input id="previewer-file" type="file" accept=".html,.htm,text/html" onChange={handleImport} aria-describedby="previewer-file-help" />
+          <p id="previewer-file-help">Choose a local .html or .htm file up to 500,000 bytes. File contents stay in this browser.</p>
           <textarea id="previewer-code" className={styles.textarea} value={code} onChange={handleCodeChange} placeholder="Paste HTML here..." />
           {code.length > MAX_PREVIEW_SIZE && <p role="alert">This preview is large ({code.length.toLocaleString()} characters). The full input is preserved; rendering may be slower.</p>}
           {!code && <p role="status">No preview input yet. Paste markup to start.</p>}
@@ -239,8 +276,8 @@ export default function PreviewerTool() {
         </div>
       </div>
       <div className={styles.actions}>
-        <button onClick={() => { setCode(''); resetDiagnostics(); }} className={styles.btnOutline}>Clear Editor</button>
-        <button onClick={() => { setCode(DEMO); resetDiagnostics(); }} className={styles.btnSecondary}>Load Demo</button>
+        <button onClick={() => { importRef.current += 1; setCode(''); resetDiagnostics(); }} className={styles.btnOutline}>Clear Editor</button>
+        <button onClick={() => { importRef.current += 1; setCode(DEMO); resetDiagnostics(); }} className={styles.btnSecondary}>Load Demo</button>
         <button onClick={handleDownload} disabled={!code} className={styles.btnPrimary}>Download HTML</button>
       </div>
     </div>
