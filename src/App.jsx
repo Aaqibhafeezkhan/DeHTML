@@ -7,6 +7,7 @@ import DiffTool from './components/tools/DiffTool'
 import FormatterTool from './components/tools/FormatterTool'
 import MinifierTool from './components/tools/MinifierTool'
 import PreviewerTool from './components/tools/PreviewerTool'
+import TableToCsvTool from './components/tools/TableToCsvTool'
 import StatsPanel from './components/StatsPanel'
 import ToastContainer from './components/ToastContainer'
 import Footer from './components/Footer'
@@ -19,7 +20,8 @@ const TABS = [
   { id: 'diff',    label: 'Diff Viewer' },
   { id: 'format',  label: 'Formatter' },
   { id: 'minify',  label: 'Minifier' },
-  { id: 'preview', label: 'Previewer' }
+  { id: 'preview', label: 'Previewer' },
+  { id: 'table-csv', label: 'Table to CSV' }
 ]
 
 export default function App() {
@@ -35,6 +37,7 @@ export default function App() {
       case 'format': return <FormatterTool />
       case 'minify': return <MinifierTool />
       case 'preview':return <PreviewerTool />
+      case 'table-csv': return <TableToCsvTool />
       default:       return null
     }
   }
