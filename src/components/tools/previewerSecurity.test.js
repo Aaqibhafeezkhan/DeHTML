@@ -77,3 +77,16 @@ describe("buildPreviewDocument", () => {
     expect(document.body.textContent).toContain("Hi");
   });
 });
+
+  it.each([
+    ["an unterminated head tag", "<!doctype html><html><head"],
+    ["an unterminated quoted head attribute", '<!doctype html><html><head data-note="unfinished'],
+    ["an unterminated non-head tag before a head-like token", '<!doctype html><html><div data-note="unfinished <head><title>fake</title>'],
+    ["a malformed raw-text closing tag", '<!doctype html><html><head><script>const value = 1;</script data-note="unfinished'],
+
+  ])("inserts the policy into a valid document head after %s", (_name, source) => {
+    const { preview, document } = expectPolicyInRealHead(source);
+    expect(preview).toContain('<head><meta http-equiv="Content-Security-Policy"');
+    expect(document.head.querySelector(CSP_META)).not.toBeNull();
+    expect(document.querySelectorAll(CSP_META)).toHaveLength(1);
+  });
