@@ -3,6 +3,7 @@ import { useToast } from '../../context/ToastContext';
 import { downloadTextFile } from '../../utils/downloadText';
 import { formatCss } from '../../utils/formatCss';
 import { formatJson } from '../../utils/formatJson';
+import { formatXml } from '../../utils/formatXml';
 import { wrapStartTag } from '../../utils/wrapStartTag';
 import styles from './ToolLayout.module.css';
 
@@ -327,7 +328,7 @@ const FormatterTool = () => {
     if (!input.trim()) {
       setOutput('');
       const message = `Please enter some ${mode} to format.`;
-      setError(mode === 'JSON' ? message : '');
+      setError(mode === 'JSON' || mode === 'XML' ? message : '');
       addToast(message, 'error');
       return;
     }
@@ -336,7 +337,9 @@ const FormatterTool = () => {
         ? formatCss(input, indent(1))
         : mode === 'JSON'
           ? formatJson(input, indentWidth)
-          : formatHtml(input);
+          : mode === 'XML'
+            ? formatXml(input, indentWidth === 'tabs' ? '\t' : ' '.repeat(indentWidth))
+            : formatHtml(input);
       setOutput(formatted);
       addToast(`${mode} formatted successfully!`, 'success');
     } catch (failure) {
@@ -345,8 +348,10 @@ const FormatterTool = () => {
         ? `Invalid JSON: ${failure.message}`
         : mode === 'CSS'
           ? `Invalid CSS: ${failure.message}`
-          : 'Error formatting HTML.';
-      setError(mode === 'JSON' || mode === 'CSS' ? message : '');
+          : mode === 'XML'
+            ? `Invalid XML: ${failure.message}`
+            : 'Error formatting HTML.';
+      setError(mode === 'JSON' || mode === 'CSS' || mode === 'XML' ? message : '');
       addToast(message, 'error');
     }
   };
@@ -365,7 +370,7 @@ const FormatterTool = () => {
     <div className={styles.container}>
       <fieldset className={styles.indentOptions}>
         <legend className={styles.label}>Language</legend>
-        {['HTML', 'CSS', 'JSON'].map(language => <label key={language}><input type="radio" name="formatter-mode" checked={mode === language} onChange={() => changeMode(language)} />{language}</label>)}
+        {['HTML', 'CSS', 'JSON', 'XML'].map(language => <label key={language}><input type="radio" name="formatter-mode" checked={mode === language} onChange={() => changeMode(language)} />{language}</label>)}
       </fieldset>
       <div className={styles.editorGrid}>
         <div className={styles.inputGroup}>
