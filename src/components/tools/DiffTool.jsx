@@ -66,10 +66,12 @@ const DiffTool = () => {
   const [comparison, setComparison] = useState(0);
   const [diffResult, setDiffResult] = useState(null);
   const [unifiedDiff, setUnifiedDiff] = useState(null);
+  const [summary, setSummary] = useState('');
 
   const invalidateResult = () => {
     setDiffResult(null);
     setUnifiedDiff(null);
+    setSummary('');
   };
 
   const computeDiff = () => {
@@ -78,6 +80,10 @@ const DiffTool = () => {
     setDiffResult(result);
     // The patch always describes the exact inputs so it applies to the original file.
     setUnifiedDiff(buildUnifiedDiff(text1, text2));
+    const { added, removed, equal } = countDiffLines(result);
+    setSummary(added === 0 && removed === 0
+      ? `No differences found: ${equal} unchanged.`
+      : `Comparison complete: ${added} added, ${removed} removed, ${equal} unchanged.`);
     addToast(result.length ? 'Diff calculated.' : 'No differences found.', 'success');
   };
 
