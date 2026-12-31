@@ -7,6 +7,22 @@ const isLineWhitespace = (text) => /^[ \t\r\n]+$/.test(text);
 
 const normalizeLineEndings = (text) => text.replace(/\r\n?/g, '\n');
 
+const encodeHtml = (text, context, numeric) => {
+  const div = document.createElement('div');
+  div.textContent = text;
+  let encoded = div.innerHTML;
+  if (context === 'attribute') {
+    encoded = encoded.replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+  }
+  if (numeric) {
+    // The browser serializes non-breaking spaces as &nbsp;. Leave C1 controls
+    // literal because HTML remaps their numeric references on decode.
+    encoded = encoded.replaceAll('&nbsp;', '&#160;')
+      .replace(/[\u00a0-\ud7ff\ue000-\u{10ffff}]/gu, char => '&#' + char.codePointAt(0) + ';');
+  }
+  return encoded;
+};
+
 // Textarea selection offsets count CRLF as one character.
 const rawOffset = (text, offset) => {
   let raw = 0;
@@ -22,6 +38,8 @@ const EncoderTool = () => {
   const [input, setInput] = useState('');
   const [output, setOutput] = useState('');
   const [mode, setMode] = useState('encode');
+  const [context, setContext] = useState('text');
+  const [numeric, setNumeric] = useState(false);
   const isUrlComponent = mode.startsWith('url-');
   const isEncoding = mode === 'encode' || mode === 'url-encode';
   const operation = isEncoding ? 'encode' : 'decode';
@@ -64,10 +82,12 @@ const EncoderTool = () => {
         setOutput(isEncoding ? encodeURIComponent(input) : decodeURIComponent(input));
       } else if (isLineWhitespace(input)) {
         setOutput(input);
+      } else if (mode === 'encode') {
+        setOutput(encodeHtml(input, context, numeric));
       } else {
         const div = document.createElement('div');
-        if (mode === 'encode') { div.textContent = input; setOutput(div.innerHTML); }
-        else { div.innerHTML = input; setOutput(div.textContent || div.innerText || ''); }
+        div.innerHTML = input;
+        setOutput(div.textContent || div.innerText || '');
       }
       addToast(isEncoding ? 'Text encoded successfully!' : 'Text decoded successfully!', 'success');
     } catch {
@@ -97,6 +117,24 @@ const EncoderTool = () => {
         <button onClick={() => changeMode('url-encode')} aria-pressed={mode === 'url-encode'} className={mode === 'url-encode' ? styles.btnPrimary : styles.btnSecondary}>Encode URL Component</button>
         <button onClick={() => changeMode('url-decode')} aria-pressed={mode === 'url-decode'} className={mode === 'url-decode' ? styles.btnPrimary : styles.btnSecondary}>Decode URL Component</button>
       </div>
+      {mode === 'encode' && (
+        <div className={styles.inputGroup}>
+          <div className={styles.indentOptions} style={{ flexWrap: 'wrap' }}>
+            <label>
+              HTML context
+              <select value={context} onChange={e => { setContext(e.target.value); setOutput(''); }}>
+                <option value="text">Text</option>
+                <option value="attribute">Quoted attribute</option>
+              </select>
+            </label>
+            <label>
+              <input type="checkbox" checked={numeric} onChange={e => { setNumeric(e.target.checked); setOutput(''); }} />
+              Use numeric references for non-ASCII characters
+            </label>
+          </div>
+          <small>HTML encoding does not sanitize scripts or URLs.</small>
+        </div>
+      )}
       <div className={styles.editorGrid}>
         <div className={styles.inputGroup}>
           <label className={styles.label} htmlFor="encoder-input">Input Text:</label>

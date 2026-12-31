@@ -34,6 +34,41 @@ describe('EncoderTool', () => {
     await waitFor(() => expect(screen.getAllByRole('textbox')[1]).toHaveValue('&lt;div&gt;A &amp; B&lt;/div&gt;'))
   })
 
+  it('keeps quotes in HTML text and escapes both kinds of quotes for an attribute', () => {
+    renderTool()
+    const input = `<b title="it's"> &amp;`
+    fireEvent.change(screen.getByLabelText('Input Text:'), { target: { value: input } })
+    const output = screen.getByLabelText('Output Text:')
+    const encode = screen.getByRole('button', { name: 'Encode' })
+    fireEvent.click(encode)
+    expect(output).toHaveValue(`&lt;b title="it's"&gt; &amp;amp;`)
+
+    fireEvent.change(screen.getByLabelText('HTML context'), { target: { value: 'attribute' } })
+    expect(output).toHaveValue('')
+    fireEvent.click(encode)
+    expect(output).toHaveValue('&lt;b title=&quot;it&#39;s&quot;&gt; &amp;amp;')
+  })
+
+  it('round-trips non-ASCII code points and leaves literal references intact', () => {
+    renderTool()
+    const text = '🦊 e\u0301\u00a0&#233;'
+    const input = screen.getByLabelText('Input Text:')
+    const output = screen.getByLabelText('Output Text:')
+    fireEvent.change(input, { target: { value: text } })
+    fireEvent.click(screen.getByRole('button', { name: 'Encode' }))
+    expect(output.value).toContain('🦊')
+    fireEvent.click(screen.getByLabelText('Use numeric references for non-ASCII characters'))
+    expect(output).toHaveValue('')
+    fireEvent.click(screen.getByRole('button', { name: 'Encode' }))
+    expect(output).toHaveValue('&#129418; e&#769;&#160;&amp;#233;')
+    const encoded = output.value
+    fireEvent.click(screen.getByRole('button', { name: 'Decode HTML Entities' }))
+    expect(screen.queryByLabelText('HTML context')).not.toBeInTheDocument()
+    fireEvent.change(input, { target: { value: encoded } })
+    fireEvent.click(screen.getByRole('button', { name: 'Decode' }))
+    expect(output).toHaveValue(text)
+  })
+
   it('decodes entities', async () => {
     renderTool()
     fireEvent.click(screen.getByRole('button', { name: 'Decode HTML Entities' }))

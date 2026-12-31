@@ -46,6 +46,10 @@ The Strip Tags tool separates adjacent table header and data cells with tabs, an
 
 ### Encode and decode entities
 
+Choose **Text** for text between tags. **Quoted attribute** also escapes both kinds of quotes, so you can put the result inside single or double quotes. Neither option sanitizes scripts or URLs.
+
+Select **Use numeric references for non-ASCII characters** to encode characters such as é as `&#233;`. An emoji gets one reference even when it occupies two UTF-16 code units. The encoder leaves C1 controls unchanged because browsers can decode their numeric references as different characters.
+
 Encode:
 
 ```text
