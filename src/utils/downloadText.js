@@ -5,7 +5,8 @@ export function downloadTextFile(content, filename, dependencies = {}) {
   const BlobClass = dependencies.BlobClass || Blob;
   let url;
   try {
-    const blob = new BlobClass([content], { type: 'text/plain;charset=utf-8' });
+    const mimeType = dependencies.mimeType || 'text/plain';
+    const blob = new BlobClass([content], { type: mimeType + ';charset=utf-8' });
     url = urlApi.createObjectURL(blob);
     const link = documentRef.createElement('a');
     link.href = url;

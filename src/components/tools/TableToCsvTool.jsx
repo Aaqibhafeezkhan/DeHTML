@@ -29,19 +29,23 @@ const getCellText = cell => {
   return (copy.textContent || '').replace(/\r\n?/g, '\n').trim();
 };
 
-const escapeCsv = value => {
-  const text = String(value);
-  return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+const escapeCell = (value, delimiter) => {
+  // Quoting alone does not stop spreadsheets from evaluating formulas.
+  const signedNumber = /^[+-](?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value);
+  const text = /^[=+@-]/.test(value) && !signedNumber ? "'" + value : value;
+  return text.includes(delimiter) || /["\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
 };
 
-const toCsv = rows => rows.map(row => Array.from(row.children)
+const serialize = (rows, delimiter) => rows.map(row => Array.from(row.children)
   .filter(cell => cell.tagName === 'TD' || cell.tagName === 'TH')
-  .map(cell => escapeCsv(getCellText(cell)))
-  .join(',')).join('\r\n');
+  .map(cell => escapeCell(getCellText(cell), delimiter))
+  .join(delimiter)).join('\r\n');
 
 export default function TableToCsvTool() {
   const [input, setInput] = useState('');
   const [selectedTable, setSelectedTable] = useState(0);
+  const [delimiter, setDelimiter] = useState(',');
+  const format = delimiter === '\t' ? 'TSV' : 'CSV';
   const [csv, setCsv] = useState('');
   const [error, setError] = useState('');
   const { addToast } = useToast();
@@ -96,13 +100,17 @@ export default function TableToCsvTool() {
       addToast(message, 'error');
       return;
     }
-    setCsv(toCsv(rows));
-    addToast('Table converted to CSV.', 'success');
+    setCsv(serialize(rows, delimiter));
+    addToast(`Table converted to ${format}.`, 'success');
   };
 
   const handleDownload = () => {
-    if (downloadTextFile(csv, 'table.csv')) addToast('CSV downloaded.', 'success');
-    else addToast('There is no CSV output to download.', 'warning');
+    const mimeType = format === 'TSV' ? 'text/tab-separated-values' : 'text/csv';
+    if (downloadTextFile(csv, 'table.' + format.toLowerCase(), { mimeType })) {
+      addToast(`${format} downloaded.`, 'success');
+    } else {
+      addToast(`Unable to download ${format}.`, 'warning');
+    }
   };
 
   return (
@@ -117,6 +125,17 @@ export default function TableToCsvTool() {
           placeholder="Paste HTML containing a table..."
         />
       </div>
+      <div className={styles.inputGroup}>
+        <label className={styles.label} htmlFor="table-delimiter">Delimiter</label>
+        <select id="table-delimiter" value={delimiter} onChange={event => {
+          setDelimiter(event.target.value);
+          setCsv('');
+        }}>
+          <option value=",">Comma (CSV)</option>
+          <option value=";">Semicolon (CSV)</option>
+          <option value={'\t'}>Tab (TSV)</option>
+        </select>
+      </div>
       {tables.length > 1 && (
         <div className={styles.inputGroup}>
           <label className={styles.label} htmlFor="table-csv-select">Table to export</label>
@@ -130,17 +149,17 @@ export default function TableToCsvTool() {
       {input.trim() && !tables.length && <p role="status">No HTML tables found yet.</p>}
       {error && <p role="alert">{error}</p>}
       <div className={styles.actions}>
-        <button type="button" onClick={handleConvert} className={styles.btnPrimary}>Convert to CSV</button>
-        <button type="button" onClick={handleDownload} className={styles.btnSecondary} disabled={!csv}>Download CSV</button>
+        <button type="button" onClick={handleConvert} className={styles.btnPrimary}>Convert to {format}</button>
+        <button type="button" onClick={handleDownload} className={styles.btnSecondary} disabled={!csv}>Download {format}</button>
       </div>
       <div className={styles.inputGroup}>
-        <label className={styles.label} htmlFor="table-csv-output">CSV preview:</label>
+        <label className={styles.label} htmlFor="table-csv-output">{format} preview:</label>
         <textarea
           id="table-csv-output"
           className={styles.textarea}
           value={csv}
           readOnly
-          placeholder="CSV output will appear here..."
+          placeholder={`${format} output will appear here...`}
         />
       </div>
     </div>

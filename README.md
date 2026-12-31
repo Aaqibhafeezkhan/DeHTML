@@ -14,7 +14,7 @@ DeHTML is a browser-based toolkit for working with HTML and related web code. It
 | **Formatter** | Adds indentation and line breaks to pasted HTML or CSS to make its structure easier to read. |
 | **Minifier** | Compacts HTML, CSS, JavaScript, or strict JSON. |
 | **Previewer** | Renders pasted or locally imported HTML, CSS, and JavaScript in a sandboxed iframe with a live preview. |
-| **Table to CSV** | Extracts HTML table rows and cells into a spreadsheet-friendly CSV file. |
+| **Table to CSV** | Choose comma (default) or semicolon for CSV, or tab for TSV. Convert again after switching delimiters. Formula-like values are prefixed with an apostrophe, except for signed numbers. |
 
 ## Examples
 
