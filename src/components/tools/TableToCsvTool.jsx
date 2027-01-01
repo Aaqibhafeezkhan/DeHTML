@@ -16,17 +16,48 @@ const getDirectRows = table => Array.from(table.children).flatMap(section => {
   return [];
 });
 
-const hasMergedCells = rows => rows.some(row => Array.from(row.children)
-  .filter(cell => cell.tagName === 'TD' || cell.tagName === 'TH')
-  .some(cell => ['rowspan', 'colspan'].some(attribute => {
-    if (!cell.hasAttribute(attribute)) return false;
-    return Number.parseInt(cell.getAttribute(attribute), 10) !== 1;
-  })));
+const maxExpandedCells = 1_000_000;
+
+const getCells = row => Array.from(row.children)
+  .filter(cell => cell.tagName === 'TD' || cell.tagName === 'TH');
+
+// The DOM properties hold usable numbers: an invalid span is 1 and colspan stops at 1000.
+const hasMergedCells = rows => rows.some(row => getCells(row)
+  .some(cell => cell.rowSpan !== 1 || cell.colSpan !== 1));
 
 const getCellText = cell => {
   const copy = cell.cloneNode(true);
   copy.querySelectorAll('table').forEach(table => table.remove());
   return (copy.textContent || '').replace(/\r\n?/g, '\n').trim();
+};
+
+// Places cells like a browser does and repeats the text of a merged cell in every
+// position it covers. Returns null if the result has too many cells to export.
+const expandMergedCells = rows => {
+  const sectionEnds = new Map(rows.map((row, index) => [row.parentElement, index + 1]));
+  const freeFrom = []; // first row in which each column is free again
+  const placed = [];
+  let width = 0;
+  rows.forEach((row, top) => {
+    let left = 0;
+    for (const cell of getCells(row)) {
+      while (freeFrom[left] > top) left += 1;
+      // A rowspan of 0 means the rest of the section, which no rowspan can leave.
+      const bottom = Math.min(top + (cell.rowSpan || Infinity), sectionEnds.get(row.parentElement));
+      const right = left + cell.colSpan;
+      placed.push({ text: getCellText(cell), top, bottom, left, right });
+      // Columns at the end that no cell starts in, as with colspan="100" in a small table, are left out.
+      width = Math.max(width, left + 1);
+      for (; left < right; left += 1) freeFrom[left] = Math.max(freeFrom[left] ?? 0, bottom);
+    }
+  });
+  if (rows.length * width > maxExpandedCells) return null;
+
+  const grid = rows.map(() => Array(width).fill(''));
+  for (const { text, top, bottom, left, right } of placed) {
+    for (let row = top; row < bottom; row += 1) grid[row].fill(text, left, right);
+  }
+  return grid;
 };
 
 const escapeCell = (value, delimiter) => {
@@ -36,10 +67,9 @@ const escapeCell = (value, delimiter) => {
   return text.includes(delimiter) || /["\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
 };
 
-const serialize = (rows, delimiter) => rows.map(row => Array.from(row.children)
-  .filter(cell => cell.tagName === 'TD' || cell.tagName === 'TH')
-  .map(cell => escapeCell(getCellText(cell), delimiter))
-  .join(delimiter)).join('\r\n');
+const serialize = (grid, delimiter) => grid
+  .map(row => row.map(text => escapeCell(text, delimiter)).join(delimiter))
+  .join('\r\n');
 
 export default function TableToCsvTool() {
   const [input, setInput] = useState('');
@@ -94,13 +124,14 @@ export default function TableToCsvTool() {
       addToast(message, 'error');
       return;
     }
-    if (hasMergedCells(rows)) {
-      const message = 'This table uses rowspan or colspan. Merged-cell layouts are not supported.';
+    const grid = hasMergedCells(rows) ? expandMergedCells(rows) : rows.map(row => getCells(row).map(getCellText));
+    if (!grid) {
+      const message = 'This table is too large to export after expanding its merged cells.';
       setError(message);
       addToast(message, 'error');
       return;
     }
-    setCsv(serialize(rows, delimiter));
+    setCsv(serialize(grid, delimiter));
     addToast(`Table converted to ${format}.`, 'success');
   };
 
