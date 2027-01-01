@@ -50,6 +50,7 @@ export default function TableToCsvTool() {
   const [error, setError] = useState('');
   const { addToast } = useToast();
   const tables = useMemo(() => getTables(input), [input]);
+  const hasNestedTables = Boolean(tables[selectedTable]?.querySelector('table'));
   const rowCounts = useMemo(() => tables.map(table => getDirectRows(table).length), [tables]);
 
   const handleInputChange = event => {
@@ -144,12 +145,24 @@ export default function TableToCsvTool() {
               <option key={index} value={index}>Table {index + 1} ({rowCounts[index]} {rowCounts[index] === 1 ? 'row' : 'rows'})</option>
             ))}
           </select>
+          {hasNestedTables && (
+            <p id="table-csv-nested-warning" role="status">
+              This export skips nested tables. Select a nested table to export it separately.
+            </p>
+          )}
         </div>
       )}
       {input.trim() && !tables.length && <p role="status">No HTML tables found yet.</p>}
       {error && <p role="alert">{error}</p>}
       <div className={styles.actions}>
-        <button type="button" onClick={handleConvert} className={styles.btnPrimary}>Convert to {format}</button>
+        <button
+          type="button"
+          onClick={handleConvert}
+          className={styles.btnPrimary}
+          aria-describedby={hasNestedTables ? 'table-csv-nested-warning' : undefined}
+        >
+          Convert to {format}
+        </button>
         <button type="button" onClick={handleDownload} className={styles.btnSecondary} disabled={!csv}>Download {format}</button>
       </div>
       <div className={styles.inputGroup}>

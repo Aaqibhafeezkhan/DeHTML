@@ -28,11 +28,36 @@ describe('TableToCsvTool', () => {
     expect(screen.getByLabelText('CSV preview:')).toHaveValue('Second');
   });
 
-  it('does not include nested-table text in a parent cell', () => {
+  it('warns before conversion and preserves text around a nested table', () => {
     renderTool();
-    setHtml('<table><tr><td>Outer<table><tr><td>Inner</td></tr></table></td><td>Next</td></tr></table>');
+    setHtml('<table><tr><td>Before<table><tr><td>Inner</td></tr></table>After</td><td>Next</td></tr></table>');
+    expect(screen.getByRole('status')).toHaveTextContent(/skips nested tables/i);
+    expect(screen.getByRole('button', { name: 'Convert to CSV' })).toHaveAccessibleDescription(/skips nested tables/i);
+    expect(screen.getByRole('option', { name: 'Table 1 (1 row)' })).toBeInTheDocument();
     convert();
-    expect(screen.getByLabelText('CSV preview:')).toHaveValue('Outer,Next');
+    expect(screen.getByLabelText('CSV preview:')).toHaveValue('BeforeAfter,Next');
+  });
+
+  it('keeps a nested-only cell empty and warns only for tables with descendants', () => {
+    renderTool();
+    const leaf = '<table><tr><td>Leaf</td></tr></table>';
+    const middle = '<table><tr><td>Middle' + leaf + '</td></tr></table>';
+    setHtml('<table><tr><td>' + middle + '</td><td>Next</td></tr></table>');
+    expect(screen.getByRole('status')).toHaveTextContent(/skips nested tables/i);
+    convert();
+    expect(screen.getByLabelText('CSV preview:')).toHaveValue(',Next');
+
+    const selector = screen.getByLabelText('Table to export');
+    fireEvent.change(selector, { target: { value: '1' } });
+    expect(screen.getByRole('status')).toHaveTextContent(/skips nested tables/i);
+    convert();
+    expect(screen.getByLabelText('CSV preview:')).toHaveValue('Middle');
+
+    fireEvent.change(selector, { target: { value: '2' } });
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Convert to CSV' })).not.toHaveAttribute('aria-describedby');
+    convert();
+    expect(screen.getByLabelText('CSV preview:')).toHaveValue('Leaf');
   });
 
   it('reports an empty table clearly', () => {
