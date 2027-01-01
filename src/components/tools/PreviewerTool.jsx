@@ -11,6 +11,8 @@ const EMPTY_PREVIEW = '<!doctype html><html lang="en"><body><p>Enter HTML to see
 const DEMO = '<h1>Hello Previewer!</h1>\n<style>\n  h1 { color: #ec4899; }\n</style>';
 const MAX_DIAGNOSTICS = 50;
 const ANNOUNCEMENT_DELAY_MS = 500;
+const MAX_PREVIEW_WIDTH = 8192;
+const isValidWidth = value => Number.isInteger(Number(value)) && Number(value) > 0 && Number(value) <= MAX_PREVIEW_WIDTH;
 const DEFAULT_PREVIEW_HEIGHT = 300;
 const MIN_PREVIEW_HEIGHT = 150;
 const MAX_PREVIEW_HEIGHT = 1200;
@@ -20,7 +22,11 @@ export default function PreviewerTool() {
   const [renderedCode, setRenderedCode] = useState('');
   const [autoPreview, setAutoPreview] = useState(true);
   const [scriptsEnabled, setScriptsEnabled] = useState(false);
-  const [viewportWidth, setViewportWidth] = useState('1440');
+  const [widthPreset, setWidthPreset] = useState('1440');
+  const [customWidth, setCustomWidth] = useState(1440);
+  const [widthInput, setWidthInput] = useState('1440');
+  const widthInvalid = !isValidWidth(widthInput);
+  const viewportWidth = widthPreset === 'custom' ? customWidth : widthPreset;
   const [viewportHeight, setViewportHeight] = useState(DEFAULT_PREVIEW_HEIGHT);
   const [heightInput, setHeightInput] = useState(String(DEFAULT_PREVIEW_HEIGHT));
   const [previewToken, setPreviewToken] = useState(createPreviewToken);
@@ -133,6 +139,12 @@ export default function PreviewerTool() {
     resetDiagnostics();
   };
 
+  const handleWidthChange = event => {
+    const value = event.target.value;
+    setWidthInput(value);
+    if (isValidWidth(value)) setCustomWidth(Number(value));
+  };
+
   const handleHeightChange = event => {
     const { value } = event.target;
     setHeightInput(value);
@@ -184,11 +196,33 @@ export default function PreviewerTool() {
         <div className={`${styles.inputGroup} ${previewStyles.previewPanel}`}>
           <span className={styles.label}>Live Preview</span>
           <label htmlFor="previewer-viewport">Preview width</label>
-          <select id="previewer-viewport" value={viewportWidth} onChange={event => setViewportWidth(event.target.value)}>
+          <select id="previewer-viewport" value={widthPreset} onChange={event => setWidthPreset(event.target.value)}>
             <option value="375">Mobile (375px)</option>
             <option value="768">Tablet (768px)</option>
             <option value="1440">Desktop (1440px)</option>
+            <option value="custom">Custom</option>
           </select>
+          {widthPreset === 'custom' && (
+            <>
+              <label htmlFor="previewer-width">Custom width (px)</label>
+              <input
+                id="previewer-width"
+                className={previewStyles.heightInput}
+                type="number"
+                min={1}
+                max={MAX_PREVIEW_WIDTH}
+                value={widthInput}
+                onChange={handleWidthChange}
+                aria-invalid={widthInvalid}
+                aria-describedby={widthInvalid ? 'previewer-width-error' : 'previewer-viewport-help'}
+              />
+              {widthInvalid && (
+                <p id="previewer-width-error" role="alert">
+                  Enter a whole number from 1 to {MAX_PREVIEW_WIDTH}. Preview remains at {customWidth}px.
+                </p>
+              )}
+            </>
+          )}
           <p id="previewer-viewport-help">Scroll horizontally to view the full preview when it is wider than this panel.</p>
           <label htmlFor="previewer-height">Preview height (px)</label>
           <input
