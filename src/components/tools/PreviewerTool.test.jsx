@@ -398,6 +398,39 @@ describe('PreviewerTool', () => {
   });
 
 
+  it('applies custom widths to the frame and preserves height across presets', () => {
+    renderWithToast(<PreviewerTool />)
+    const selector = screen.getByRole('combobox', { name: 'Preview width' })
+    const frame = screen.getByTitle('Preview')
+    fireEvent.change(screen.getByLabelText('Preview height (px)'), { target: { value: '520' } })
+    fireEvent.change(selector, { target: { value: 'custom' } })
+    const width = screen.getByLabelText('Custom width (px)')
+    fireEvent.change(width, { target: { value: '913' } })
+    expect(frame).toHaveStyle({ width: '913px', height: '520px' })
+    expect(frame).toHaveAttribute('sandbox', 'allow-scripts')
+    fireEvent.change(selector, { target: { value: '375' } })
+    expect(frame).toHaveStyle({ width: '375px', height: '520px' })
+    expect(width).not.toBeInTheDocument()
+    fireEvent.change(selector, { target: { value: 'custom' } })
+    expect(frame).toHaveStyle({ width: '913px' })
+  })
+
+  it('describes invalid custom widths and keeps the last valid viewport', () => {
+    renderWithToast(<PreviewerTool />)
+    fireEvent.change(screen.getByLabelText('Preview width'), { target: { value: 'custom' } })
+    const width = screen.getByLabelText('Custom width (px)')
+    fireEvent.change(width, { target: { value: '640' } })
+    for (const value of ['', '0', '-3', '315.5', '999999']) {
+      fireEvent.change(width, { target: { value } })
+      expect(width).toHaveAttribute('aria-invalid', 'true')
+      expect(width).toHaveAccessibleDescription(/whole number/i)
+      expect(screen.getByTitle('Preview')).toHaveStyle({ width: '640px' })
+    }
+    fireEvent.change(width, { target: { value: '320' } })
+    expect(width).not.toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByTitle('Preview')).toHaveStyle({ width: '320px' })
+  })
+
   describe('preview height', () => {
     const input = () => screen.getByRole('spinbutton', { name: 'Preview height (px)' })
     const frame = () => screen.getByTitle('Preview')
