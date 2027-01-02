@@ -370,6 +370,18 @@ describe('StripperTool', () => {
       expect(stripWithSeparator('<p>Use <code>  a  b  </code> now.</p><p>End</p>', 'Blank line')).toBe('Use   a  b   now.\n\nEnd')
     })
 
+    it.each([
+      ['between blocks', '<p>One</p><br><p>Two</p>', 'One\nTwo', 'One\n\nTwo', 'One\nTwo'],
+      ['at the end of a block', '<p>One<br></p><p>Two</p>', 'One\nTwo', 'One\n\nTwo', 'One\nTwo'],
+      ['at the start of a block', '<p>One</p><p><br>Two</p>', 'One\nTwo', 'One\n\nTwo', 'One\nTwo'],
+      ['surrounded by ordinary whitespace between blocks', '<p>One</p>  <br>  <p>Two</p>', 'One\nTwo', 'One\n\nTwo', 'One\nTwo'],
+      ['repeated between blocks', '<p>One</p><br><br><p>Two</p>', 'One\n\nTwo', 'One\n\nTwo', 'One\n\nTwo'],
+    ])('preserves explicit <br> breaks %s across all separators', (_, html, newline, blankLine, space) => {
+      expect(stripWithSeparator(html, 'Single newline')).toBe(newline)
+      expect(stripWithSeparator(html, 'Blank line')).toBe(blankLine)
+      expect(stripWithSeparator(html, 'Space')).toBe(space)
+    })
+
     it('preserves form values, accessible labels, and empty list markers', () => {
       const form = '<p><label for="n">Name</label><input id="n" value="Ada"></p><p><button aria-label="Save"><svg></svg></button></p>'
       expect(stripWithSeparator(form, 'Blank line', { includeFormValues: true })).toBe('Name Ada\n\nSave')

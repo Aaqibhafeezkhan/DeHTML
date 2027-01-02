@@ -108,7 +108,7 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
       if (node.nodeType !== Node.ELEMENT_NODE && node.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return;
       if (node.localName === 'script' || node.localName === 'style' || emittedLabels.has(node)) return;
       if (node.nodeName === 'BR') {
-        append('\n', inWhitespaceSensitive);
+        append('\n', inWhitespaceSensitive ? true : 'break');
         return;
       }
       if (node.nodeName === 'IMG') {
@@ -213,39 +213,53 @@ const StripperTool = ({ input, setInput, output, setOutput }) => {
     };
     extract(temp);
     const separator = BLOCK_SEPARATORS.find(option => option.value === blockSeparator)?.text ?? '\n';
-    // Collapse adjacent block boundaries and trim ordinary whitespace touching them.
+    // Collapse adjacent block boundaries and explicit <br> breaks, trimming ordinary whitespace touching them.
     const parts = [];
     for (const run of runs) {
       if (run.preserve === true || run.preserve === 'marker') {
         parts.push(run);
         continue;
       }
-      if (run.preserve === 'boundary') {
+      if (run.preserve === 'boundary' || run.preserve === 'break') {
         const last = parts.at(-1);
         if (last?.preserve === false) {
           last.text = last.text.replace(/[ \t\n]+$/, '');
           if (!last.text) parts.pop();
         }
-        if (parts.at(-1)?.preserve !== 'boundary') parts.push({ text: '\n', preserve: 'boundary' });
+        const prev = parts.at(-1);
+        const isBoundary = run.preserve === 'boundary';
+        const breaks = isBoundary ? 0 : run.text.length;
+        if (prev?.preserve === 'gap') {
+          prev.hasBoundary ||= isBoundary;
+          prev.breaks += breaks;
+        } else {
+          parts.push({ preserve: 'gap', hasBoundary: isBoundary, breaks });
+        }
         continue;
       }
       let text = run.text.replace(/[ \t]*\n[ \t]*/g, '\n').replace(/\n{2,}/g, '\n');
       const last = parts.at(-1);
-      if (!last || last.preserve === 'boundary' || (last.preserve === 'marker' && text.trim())) {
+      if (!last || last.preserve === 'gap' || (last.preserve === 'marker' && text.trim())) {
         text = text.trimStart();
       }
       if (!text) continue;
       parts.push({ text, preserve: false });
     }
-    while (parts[0]?.preserve === 'boundary') parts.shift();
-    while (parts.at(-1)?.preserve === 'boundary') parts.pop();
+    while (parts[0]?.preserve === 'gap' && !parts[0].breaks) parts.shift();
+    if (parts[0]?.preserve === 'gap') parts[0].hasBoundary = false;
+    while (parts.at(-1)?.preserve === 'gap' && !parts.at(-1).breaks) parts.pop();
+    if (parts.at(-1)?.preserve === 'gap') parts.at(-1).hasBoundary = false;
     if (parts.at(-1)?.preserve === false) {
       parts.at(-1).text = parts.at(-1).text.trimEnd();
     }
     // Normalize only ordinary text; global trimming would erase actual content at the edges.
-    return parts.map(({ text, preserve }, index) => {
-      if (preserve === 'boundary') return separator;
-      if (preserve === 'marker') return index < parts.length - 1 && parts[index + 1].preserve !== 'boundary' ? text : text.trimEnd();
+    return parts.map(({ text, preserve, hasBoundary, breaks }, index) => {
+      if (preserve === 'gap') {
+        if (!breaks) return separator;
+        const minNewlines = hasBoundary && separator.startsWith('\n') ? separator.length : 1;
+        return '\n'.repeat(Math.max(minNewlines, breaks));
+      }
+      if (preserve === 'marker') return index < parts.length - 1 && parts[index + 1].preserve !== 'gap' ? text : text.trimEnd();
       return text;
     }).join('');
   };
