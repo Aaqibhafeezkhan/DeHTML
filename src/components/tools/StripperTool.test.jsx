@@ -324,4 +324,84 @@ describe('StripperTool', () => {
     })
   })
 
+  describe('block separator option', () => {
+    const stripWithSeparator = (html, label, options = {}) => {
+      const view = render(<TestWrapper initialInput={html} />)
+      if (label) fireEvent.click(screen.getByRole('radio', { name: label }))
+      if (options.includeFormValues) fireEvent.click(screen.getByRole('checkbox', { name: 'Include form values' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }))
+      act(() => vi.advanceTimersByTime(300))
+      const value = screen.getByLabelText('Plain Text Output:').value
+      view.unmount()
+      return value
+    }
+
+    it('defaults to Single newline and resets back to it', () => {
+      render(<TestWrapper initialInput="<p>One</p><p>Two</p>" />)
+      expect(screen.getByRole('radio', { name: 'Single newline' })).toBeChecked()
+      fireEvent.click(screen.getByRole('radio', { name: 'Blank line' }))
+      expect(screen.getByRole('radio', { name: 'Blank line' })).toBeChecked()
+      fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
+      expect(screen.getByRole('radio', { name: 'Single newline' })).toBeChecked()
+    })
+
+    it.each([
+      ['Single newline', 'One\nTwo'],
+      ['Blank line', 'One\n\nTwo'],
+      ['Space', 'One Two'],
+    ])('applies %s at adjacent, empty, and whitespace-separated block boundaries', (label, expected) => {
+      expect(stripWithSeparator('<p>One</p><p>Two</p>', label)).toBe(expected)
+      expect(stripWithSeparator('<p>  One </p>\n  <div></div>\n  <p>Two</p>', label)).toBe(expected)
+    })
+
+    it('keeps inline elements, <br>, and preformatted content intact', () => {
+      const inline = '<p>Hello <span><b>wor</b>ld</span></p>'
+      expect(stripWithSeparator(inline, 'Blank line')).toBe('Hello world')
+      expect(stripWithSeparator(inline, 'Space')).toBe('Hello world')
+
+      const withBreak = '<p>Line 1<br>Line 2</p><p>Next</p>'
+      expect(stripWithSeparator(withBreak, 'Blank line')).toBe('Line 1\nLine 2\n\nNext')
+      expect(stripWithSeparator(withBreak, 'Space')).toBe('Line 1\nLine 2 Next')
+
+      const pre = '<p>Before</p><pre>  a\n\n  b  </pre><p>After</p>'
+      expect(stripWithSeparator(pre, 'Blank line')).toBe('Before\n\n  a\n\n  b  \n\nAfter')
+      expect(stripWithSeparator(pre, 'Space')).toBe('Before   a\n\n  b   After')
+      expect(stripWithSeparator('<pre>  \n\n  </pre>', 'Space')).toBe('  \n\n  ')
+      expect(stripWithSeparator('<p>Use <code>  a  b  </code> now.</p><p>End</p>', 'Blank line')).toBe('Use   a  b   now.\n\nEnd')
+    })
+
+    it.each([
+      ['between blocks', '<p>One</p><br><p>Two</p>', 'One\nTwo', 'One\n\nTwo', 'One\nTwo'],
+      ['at the end of a block', '<p>One<br></p><p>Two</p>', 'One\nTwo', 'One\n\nTwo', 'One\nTwo'],
+      ['at the start of a block', '<p>One</p><p><br>Two</p>', 'One\nTwo', 'One\n\nTwo', 'One\nTwo'],
+      ['surrounded by ordinary whitespace between blocks', '<p>One</p>  <br>  <p>Two</p>', 'One\nTwo', 'One\n\nTwo', 'One\nTwo'],
+      ['repeated between blocks', '<p>One</p><br><br><p>Two</p>', 'One\n\nTwo', 'One\n\nTwo', 'One\n\nTwo'],
+    ])('preserves explicit <br> breaks %s across all separators', (_, html, newline, blankLine, space) => {
+      expect(stripWithSeparator(html, 'Single newline')).toBe(newline)
+      expect(stripWithSeparator(html, 'Blank line')).toBe(blankLine)
+      expect(stripWithSeparator(html, 'Space')).toBe(space)
+    })
+
+    it('preserves form values, accessible labels, and empty list markers', () => {
+      const form = '<p><label for="n">Name</label><input id="n" value="Ada"></p><p><button aria-label="Save"><svg></svg></button></p>'
+      expect(stripWithSeparator(form, 'Blank line', { includeFormValues: true })).toBe('Name Ada\n\nSave')
+      expect(stripWithSeparator(form, 'Space', { includeFormValues: true })).toBe('Name Ada Save')
+
+      const list = '<ol reversed><li></li><li>A</li><li>  </li></ol>'
+      expect(stripWithSeparator(list, 'Single newline')).toBe('3.\n2. A\n1.')
+      expect(stripWithSeparator(list, 'Blank line')).toBe('3.\n\n2. A\n\n1.')
+      expect(stripWithSeparator(list, 'Space')).toBe('3. 2. A 1.')
+    })
+
+    it('disables block separator radios while stripping', () => {
+      render(<TestWrapper initialInput="<p>One</p><p>Two</p>" />)
+      fireEvent.click(screen.getByRole('button', { name: 'Strip HTML Tags' }))
+      expect(screen.getByRole('radio', { name: 'Single newline' })).toBeDisabled()
+      expect(screen.getByRole('radio', { name: 'Blank line' })).toBeDisabled()
+      expect(screen.getByRole('radio', { name: 'Space' })).toBeDisabled()
+      act(() => vi.advanceTimersByTime(300))
+      expect(screen.getByRole('radio', { name: 'Single newline' })).not.toBeDisabled()
+    })
+  })
+
 })
