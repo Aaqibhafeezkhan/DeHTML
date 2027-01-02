@@ -1,5 +1,4 @@
-// Escapes ("\}", "\;") are opaque too, so an escaped delimiter is not read as CSS structure.
-const quotedStringOrComment = /"(?:\\[\s\S]|[^"\\])*(?:"|\\?$)|'(?:\\[\s\S]|[^'\\])*(?:'|\\?$)|\/\*[\s\S]*?\*\/|\\[\s\S]/g
+const quotedStringOrComment = /"(?:\\[\s\S]|[^"\\])*(?:"|\\?$)|'(?:\\[\s\S]|[^'\\])*(?:'|\\?$)|\/\*[\s\S]*?\*\//g
 const sourceMapDirective = /^\/\*[@#]\s*sourceMappingURL=\S*\s*\*\/$/
 const isRetainedComment = comment => comment.startsWith('/*!') || sourceMapDirective.test(comment)
 
@@ -14,7 +13,14 @@ function commentJoinsTokens(css, index, length) {
   return !commentLeftBoundary.has(before) && !commentRightBoundary.has(after)
 }
 
+// An escape is a single token, so an escaped delimiter ("\}", "\;") is not CSS structure. The
+// escaped space in "\ ", or the one that ends a hex escape ("\26 "), is not formatting either.
 const escape = /\\(?:[\da-f]{1,6}(?:\r\n|\s)?|[\s\S])/
+const escapeAt = new RegExp(escape, 'iy')
+const escapeOrWhitespace = new RegExp(`${escape.source}|\\s+`, 'gi')
+// Whether a '{' comes before the next ';' or '}', and which of the three comes first.
+const opensBlock = /^(?:\\[\s\S]|[^;{}\\])*\{/
+const firstBoundary = css => css.match(/\\[\s\S]|[;{}]/g)?.find(token => token.length === 1)
 // The parts of a stylesheet that matter for finding where declarations start.
 const stylesheetPart = [
   quotedStringOrComment, escape, /[{};]/, /\s+/, /[^\s{};"'\\/]+|\//,
@@ -124,7 +130,7 @@ function createContext() {
       if (parens.length > 0) return parens.at(-1) !== 'selector'
       // Nested CSS puts selectors inside a rule. A ':' there belongs to a
       // selector when the next block boundary opens a nested block ('{').
-      if (/^[^;{}]*\{/.test(after)) return false
+      if (opensBlock.test(after)) return false
       if (!inDeclarationBlock()) return false
       // The first ':' after a declaration starts separates a property from its value.
       const isValue = !declaration
@@ -142,19 +148,31 @@ function createContext() {
       if (declaration) return true
       // A nested selector inside a rule looks like a property name until
       // the '{' that opens its block shows up.
-      return !/^[^;{}]*\{/.test(after)
+      return !opensBlock.test(after)
     },
   }
 }
 
 function compactFormatting(css, context, nextBoundary = '') {
-  const text = css.replace(/\s+/g, ' ')
+  const text = css.replace(escapeOrWhitespace, token => (token.startsWith('\\') ? token : ' '))
   let output = ''
+  let escapeEnd = 0
+  const trimSpace = () => {
+    if (output.length > escapeEnd) output = output.replace(/ $/, '')
+  }
   for (let i = 0; i < text.length; i += 1) {
     const ch = text[i]
+    escapeAt.lastIndex = i
+    const escaped = escapeAt.exec(text)?.[0]
+    if (escaped) {
+      output += escaped
+      escapeEnd = output.length
+      i += escaped.length - 1
+      continue
+    }
     if (ch === ':') {
       if (context.colon(text.slice(i + 1) + nextBoundary)) {
-        output = output.replace(/ $/, '')
+        trimSpace()
         output += ':'
         while (text[i + 1] === ' ') i += 1
       } else {
@@ -163,7 +181,7 @@ function compactFormatting(css, context, nextBoundary = '') {
       continue
     }
     if ('{};,'.includes(ch)) {
-      output = output.replace(/ $/, '')
+      trimSpace()
       output += ch
       while (text[i + 1] === ' ') i += 1
       context.enter(ch)
@@ -186,11 +204,11 @@ export function minifyCss(css) {
     // A retained comment is opaque to CSS context. Look across it for the
     // next delimiter so formatting before it still knows a nested selector
     // from a declaration. Stop at the next quoted token as before.
-    let nextBoundary = text.match(/[;{}]/)?.[0] ?? ''
+    let nextBoundary = firstBoundary(text) ?? ''
     for (let i = retainedChunks.length - 1; i >= 0; i -= 1) {
       const chunk = retainedChunks[i]
       chunk.nextBoundary = nextBoundary
-      nextBoundary = chunk.text.match(/[;{}]/)?.[0] ?? nextBoundary
+      nextBoundary = firstBoundary(chunk.text) ?? nextBoundary
     }
     for (const chunk of retainedChunks) {
       output += compactFormatting(chunk.text, context, chunk.nextBoundary) + chunk.token

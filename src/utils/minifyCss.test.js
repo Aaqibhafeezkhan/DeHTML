@@ -50,7 +50,7 @@ describe('minifyCss', () => {
     ['escaped spaces and hex escapes in a custom property value', '.a { --x: \\31 0 ; color : red }', '.a{--x:\\31 0;color:red}'],
     ['a removed comment inside a custom property value', '.a { --x: a /* c */ b ; color : red }', '.a{--x:a b;color:red}'],
     ['a retained comment inside a custom property value', '.a { --x: a /*! keep */ b ; color : red }', '.a{--x:a /*! keep */ b;color:red}'],
-    ['a quoted var() fallback', '.a { --x: var(--y, "a  b") ; color : red }', '.a{--x:var(--y,"a  b");color:red}'],
+    ['a quoted var() fallback', '.a { --x: var(--y, "a  b") ; color : red }', '.a{--x:var(--y, "a  b");color:red}'],
     ['an escaped brace in a custom property inside a nested at-rule', '@media (min-width : 1px) { .a { --x : a\\} ; color : red } }', '@media (min-width:1px){.a{--x:a\\};color:red}}'],
   ])('preserves %s', (_, input, expected) => {
     expect(minifyCss(input)).toBe(expected)
@@ -60,7 +60,16 @@ describe('minifyCss', () => {
     ['an escaped colon in a class name', '.sm\\:p-4 { padding: 1rem }', '.sm\\:p-4{padding:1rem}'],
     ['an escaped space inside a selector', '.a\\ b { color: red }', '.a\\ b{color:red}'],
     ['an escaped space before a brace', '.a\\  { color: red }', '.a\\ {color:red}'],
+    ['an escaped space right before a brace', '.a\\ { color: red }', '.a\\ {color:red}'],
+    ['an escaped space before a comma', '.a\\  , .b { color: red }', '.a\\ ,.b{color:red}'],
+    ['a descendant after an escaped space', '.a\\   .b { color: red }', '.a\\  .b{color:red}'],
     ['a hex escape in a selector', '.\\31 0 { color: red }', '.\\31 0{color:red}'],
+    ['a descendant after a hex escape', '.\\26   .b { color: red }', '.\\26  .b{color:red}'],
+    ['a descendant after an escaped brace', '.a\\{ :hover { color: red }', '.a\\{ :hover{color:red}'],
+    ['a pseudo-class before an escaped semicolon in a nested rule', '.a { & :hover .b\\;c { color: red } }', '.a{& :hover .b\\;c{color:red}}'],
+    ['a pseudo-class before a comment and an escaped semicolon', '.a { & :hover /*! c */ .b\\;c { color: red } }', '.a{& :hover /*! c */ .b\\;c{color:red}}'],
+    ['a pseudo-class before an escaped semicolon between comments', '.a { & :hover /*! c */ .b\\;c /*! d */ .e { color: red } }', '.a{& :hover /*! c */ .b\\;c /*! d */ .e{color:red}}'],
+    ['a removed comment before an escaped semicolon in a nested rule', '.a { & .b/* c */.c\\;d { color: red } }', '.a{& .b.c\\;d{color:red}}'],
   ])('keeps %s in selectors', (_, input, expected) => {
     expect(minifyCss(input)).toBe(expected)
   })
@@ -135,6 +144,7 @@ describe('minifyCss', () => {
     ['quoted values', `.a { --x: "a  ;  }"  '/* b */' ; color : red }`, `.a{--x:"a  ;  }" '/* b */';color:red}`],
     ['escaped punctuation', '.a { --x: a\\;b\\}c\\{ d\\"e ; color : red }', '.a{--x:a\\;b\\}c\\{ d\\"e;color:red}'],
     ['an escaped space at the end', '.a { --x: a\\ ; --y: \\26 ; color : red }', '.a{--x:a\\ ;--y:\\26 ;color:red}'],
+    ['a space after a hex escape', '.a { --x: \\26   b ; color : red }', '.a{--x:\\26  b;color:red}'],
     ['unquoted URLs', '.a { --x: url( a;b/*c*/d ) ; color : red }', '.a{--x:url( a;b/*c*/d );color:red}'],
     ['var() fallbacks', '.a { --x: var( --y , ) var(--z,{ a : b }); color: var(--x , red) }', '.a{--x:var( --y , ) var(--z,{ a : b });color:var(--x,red)}'],
     ['empty values', '.a { --x: ; --y:; --z: /* none */; color : red }', '.a{--x:;--y:;--z:;color:red}'],
