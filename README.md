@@ -154,6 +154,26 @@ JavaScript mode preserves string, template text, and regular-expression contents
 
 In CSS mode, the minifier compacts formatting outside quoted values and leaves their contents unchanged, including spaces and escapes in `content`, quoted `url(...)` values, and `@property` descriptors such as `syntax`. In custom property values such as `--gap: { a : b }`, only the ends are trimmed and other whitespace is shortened to one space, because what the value is used for is not known. Ordinary CSS comments are removed; an empty `/**/` stays in a custom property where two tokens would otherwise join; license comments starting with `/*!` are kept verbatim.
 
+### Export tables with merged cells
+
+Table to CSV repeats the text of a cell with `rowspan` or `colspan` in every position the cell covers:
+
+```html
+<table>
+  <tr><th rowspan="2">Name</th><th colspan="2">Score</th></tr>
+  <tr><th>Math</th><th>Art</th></tr>
+  <tr><td>Ann</td><td>1</td><td>2</td></tr>
+</table>
+```
+
+```text
+Name,Score,Score
+Name,Math,Art
+Ann,1,2
+```
+
+As in browsers, a `rowspan` ends with its `<thead>`, `<tbody>`, or `<tfoot>`, `rowspan="0"` covers the rest of that section, and an invalid span counts as 1. Columns at the right edge that only exist because of a large `colspan` are left out, and short rows are filled with empty cells. A table that would grow beyond 1,000,000 cells shows an error instead. Tables without merged cells are exported row by row, without filling short rows.
+
 ### Preview HTML, CSS, and JavaScript
 
 Use **Import HTML file** to load a local `.html` or `.htm` file into the Previewer. Files larger than 500,000 bytes are rejected before reading; read failures leave the current editor content unchanged. Importing never enables script execution.

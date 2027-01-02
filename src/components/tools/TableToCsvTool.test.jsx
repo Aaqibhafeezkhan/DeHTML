@@ -68,11 +68,73 @@ describe('TableToCsvTool', () => {
     expect(screen.getByLabelText('CSV preview:')).toHaveValue('');
   });
 
-  it.each(['rowspan="2"', 'colspan="2"'])('rejects merged-cell layouts with %s', span => {
+  it.each([
+    ['colspan in a body row', '<tr><td colspan="2">Merged</td><td>Other</td></tr>', 'Merged,Merged,Other'],
+    ['rowspan in body rows', '<tr><td rowspan="2">A</td><td>1</td></tr><tr><td>2</td></tr>', 'A,1\nA,2'],
+    [
+      'grouped headers with both spans',
+      '<thead><tr><th rowspan="2">Name</th><th colspan="2">Score</th></tr><tr><th>Math</th><th>Art</th></tr></thead>'
+        + '<tbody><tr><td>Ann</td><td>1</td><td>2</td></tr></tbody><tfoot><tr><td colspan="2">Total</td><td>3</td></tr></tfoot>',
+      'Name,Score,Score\nName,Math,Art\nAnn,1,2\nTotal,Total,3',
+    ],
+    ['one cell that spans both ways', '<tr><td colspan="2" rowspan="2">A</td><td>B</td></tr><tr><td>C</td></tr><tr><td>D</td><td>E</td><td>F</td></tr>', 'A,A,B\nA,A,C\nD,E,F'],
+    ['a row that is fully covered from above', '<tr><td rowspan="2">A</td><td rowspan="2">B</td></tr><tr></tr><tr><td>C</td><td>D</td></tr>', 'A,B\nA,B\nC,D'],
+    ['cells placed around a rowspan in the middle', '<tr><td>A</td><td rowspan="2">B</td><td>C</td></tr><tr><td>D</td><td>E</td></tr>', 'A,B,C\nD,B,E'],
+    ['a short row in a table with merged cells', '<tr><td colspan="2">A</td><td>B</td></tr><tr><td>C</td></tr>', 'A,A,B\nC,,'],
+  ])('expands %s', (_, rows, expected) => {
     renderTool();
-    setHtml('<table><tr><td '+span+'>Merged</td><td>Other</td></tr></table>');
+    setHtml('<table>' + rows + '</table>');
     convert();
-    expect(screen.getByRole('alert')).toHaveTextContent(/Merged-cell layouts are not supported/);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('CSV preview:')).toHaveValue(expected);
+  });
+
+  it.each([
+    ['a rowspan at the end of its section', '<thead><tr><th rowspan="5">H</th><th>I</th></tr></thead><tbody><tr><td>1</td><td>2</td></tr></tbody>', 'H,I\n1,2'],
+    ['rowspan="0" at the end of its section', '<tbody><tr><td rowspan="0">A</td><td>1</td></tr><tr><td>2</td></tr></tbody><tbody><tr><td>B</td><td>3</td></tr></tbody>', 'A,1\nA,2\nB,3'],
+    ['a colspan at the last column with a cell', '<tr><td colspan="1000">Title</td></tr><tr><td>1</td><td>2</td></tr>', 'Title,Title\n1,2'],
+  ])('stops %s', (_, rows, expected) => {
+    renderTool();
+    setHtml('<table>' + rows + '</table>');
+    convert();
+    expect(screen.getByLabelText('CSV preview:')).toHaveValue(expected);
+  });
+
+  it.each(['colspan="0"', 'colspan="-2"', 'colspan="wide"', 'rowspan=""', 'rowspan="-1"', 'rowspan="1"'])('treats %s as a single cell', span => {
+    renderTool();
+    setHtml('<table><tr><td ' + span + '>A</td><td>B</td></tr><tr><td>C</td><td>D</td></tr></table>');
+    convert();
+    expect(screen.getByLabelText('CSV preview:')).toHaveValue('A,B\nC,D');
+  });
+
+  it('keeps the text of both cells when spans overlap', () => {
+    renderTool();
+    setHtml('<table><tr><td>A</td><td rowspan="2">B</td></tr><tr><td colspan="2">C</td></tr></table>');
+    convert();
+    expect(screen.getByLabelText('CSV preview:')).toHaveValue('A,B\nC,C');
+  });
+
+  it('does not pad short rows in a table without merged cells', () => {
+    renderTool();
+    setHtml('<table><tr><td>A</td><td>B</td></tr><tr><td>C</td></tr></table>');
+    convert();
+    expect(screen.getByLabelText('CSV preview:')).toHaveValue('A,B\nC');
+  });
+
+  it('escapes every copy of a merged cell for the selected delimiter', () => {
+    renderTool();
+    setHtml('<table><tr><th colspan="2">=1+1</th><th rowspan="2">x;y</th></tr><tr><td>-1</td><td>2</td></tr></table>');
+    fireEvent.change(screen.getByLabelText('Delimiter'), { target: { value: ';' } });
+    convert();
+    fireEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
+    expect(downloadTextFile).toHaveBeenCalledWith(`'=1+1;'=1+1;"x;y"\r\n-1;2;"x;y"`, 'table.csv', { mimeType: 'text/csv' });
+  });
+
+  it('reports a table that would become too large', () => {
+    renderTool();
+    setHtml('<table><tr>' + '<td colspan="1000">A</td>'.repeat(101) + '</tr>' + '<tr></tr>'.repeat(10) + '</table>');
+    convert();
+    expect(screen.getByRole('alert')).toHaveTextContent('This table is too large to export after expanding its merged cells.');
     expect(screen.getByLabelText('CSV preview:')).toHaveValue('');
   });
 
